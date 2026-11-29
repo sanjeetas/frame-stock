@@ -1,3 +1,4 @@
+import { AiDesignDemo } from "./features/ai-design/AiDesignDemo";
 import { WelcomeVoice } from "./components/WelcomeVoice";
 import { HeaderLogo } from "./components/LetterShine";
 import { useEffect, useState } from "react";
@@ -43,7 +44,7 @@ export function App() {
   useScrollReveal();
   const taxonomy = useApiQuery<Category[]>("/categories");
   const [categoryId, setCategoryId] = useState("");
-  const [scrollRequest, setScrollRequest] = useState(0);
+  const [scrollRequest, setScrollRequest] = useState(location.hash === "#ai-design" ? 1 : 0);
   const auth = useAuth(),
     [route, setRoute] = useState(location.hash.slice(1) || "home"),
     [group, setGroup] = useState(
@@ -211,7 +212,7 @@ export function App() {
         onBrowse={browse}
       />
       <main id="main-content" tabIndex={-1}>
-        {taxonomy.error && (
+        {taxonomy.error && route !== "ai-design" && (
           <div className="mx-auto max-w-7xl px-5">
             <ErrorState
               message={"Category list could not be loaded. " + taxonomy.error}
@@ -275,6 +276,7 @@ export function App() {
                     Explore printing products
                     <ArrowUpRight size={20} />
                   </Button>
+                  <Button variant="outline" asChild className="mt-3"><a href="#ai-design">Try the design chat demo <ArrowUpRight size={18} /></a></Button>
                 </div>
                 <div
                   className="hero-products grid grid-cols-2 gap-3"
@@ -358,6 +360,7 @@ export function App() {
             onOpen={(p) => setSelected(p)}
           />
         )}{" "}
+        {route === "ai-design" && <AiDesignDemo key={auth.user?.id || "guest"} accountId={auth.user?.id} />}
         {route === "library" && <Library onOpen={setSelected} />}
         {route === "downloads" && (
           <Account downloadsOnly onSignIn={() => setAuthOpen(true)} />
