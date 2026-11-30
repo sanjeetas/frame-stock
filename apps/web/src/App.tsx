@@ -1,4 +1,4 @@
-import { AiDesignDemo } from "./features/ai-design/AiDesignDemo";
+import { AiDesignWorkspace } from "./features/ai-design/AiDesignWorkspace";
 import { WelcomeVoice } from "./components/WelcomeVoice";
 import { HeaderLogo } from "./components/LetterShine";
 import { useEffect, useState } from "react";
@@ -360,7 +360,7 @@ export function App() {
             onOpen={(p) => setSelected(p)}
           />
         )}{" "}
-        {route === "ai-design" && <AiDesignDemo key={auth.user?.id || "guest"} accountId={auth.user?.id} />}
+        {route === "ai-design" && <AiDesignWorkspace key={auth.user?.id || "guest"} accountId={auth.user?.id} onSignIn={() => setAuthOpen(true)} />}
         {route === "library" && <Library onOpen={setSelected} />}
         {route === "downloads" && (
           <Account downloadsOnly onSignIn={() => setAuthOpen(true)} />

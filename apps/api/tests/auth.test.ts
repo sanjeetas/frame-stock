@@ -1527,3 +1527,57 @@ test("approved gift import is additive and preserves later administrator edits",
   assert.equal(edited!.image, "/api/previews/admin-trophy.png");
   assert.equal(await Product.countDocuments(), before + 1);
 });
+
+test("AI jobs enforce authentication, ownership, idempotency and daily allowances", async () => {
+  const { randomUUID } = await import("node:crypto");
+  const sharp = (await import("sharp")).default;
+  const { AiDesignJob, AiDesignLedger } = await import("../src/models/ai-design.model.js");
+  await Promise.all([AiDesignJob.init(), AiDesignLedger.init()]);
+  const aiConfig = { ...config, AI_DESIGN_ENABLED: true, OPENAI_API_KEY: "fake-ai-server-key", AI_DESIGN_DAILY_LIMIT: 2, AI_DESIGN_GLOBAL_DAILY_LIMIT: 5 };
+  const originalFetch = globalThis.fetch;
+  const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: "green" } }).png().toBuffer();
+  let calls = 0; let rejectProvider = false;
+  globalThis.fetch = async (url, options) => {
+    assert.match(String(url), /^https:\/\/api.openai.com\/v1\/images\/(edits|generations)$/);
+    calls++;
+    if (rejectProvider) return Response.json({ error: { message: "private-key-should-not-leak" } }, { status: 401 });
+    assert.ok((options!.body as FormData).get("image[]"));
+    await new Promise(resolve => setTimeout(resolve, 80));
+    return Response.json({ data: [{ b64_json: png.toString("base64") }] });
+  };
+  try {
+    const aiApp = await createApp(aiConfig);
+    const agent = request.agent(aiApp); const other = request.agent(aiApp);
+    const token = await csrf(agent); await login(agent, "alice@example.test", token);
+    const otherToken = await csrf(other); await login(other, "bob@example.test", otherToken);
+    const body = { accountId: aliceId, chatId: randomUUID(), requestId: randomUUID(), prompt: "Make the uploaded design green" };
+    await request(aiApp).post("/api/ai-design/jobs").send(body).expect(401);
+    await agent.post("/api/ai-design/jobs").send(body).expect(403);
+    await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, accountId: bobId }).expect(403);
+    await mutation(agent, "post", `/api/ai-design/images?accountId=${bobId}`, token).set("Content-Type", "application/octet-stream").send(png).expect(403);
+    const image = (await mutation(agent, "post", `/api/ai-design/images?accountId=${aliceId}`, token).set("Content-Type", "application/octet-stream").send(png).expect(201)).body.data.id;
+    await mutation(other, "post", "/api/ai-design/jobs", otherToken).send({ ...body, accountId: bobId, sourceImageId: image }).expect(403);
+    const first = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, sourceImageId: image }).expect(202)).body.data;
+    const duplicate = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, sourceImageId: image }).expect(202)).body.data;
+    assert.equal(duplicate.id, first.id);
+    async function complete(id: string) {
+      for (let i = 0; i < 150; i++) { const row = (await agent.get(`/api/ai-design/jobs/${id}`).expect(200)).body.data; if (["succeeded", "failed"].includes(row.status)) return row; await new Promise(resolve => setTimeout(resolve, 20)); }
+      assert.fail("AI job did not finish");
+    }
+    const done = await complete(first.id); assert.equal(done.status, "succeeded"); assert.equal(calls, 1);
+    await other.get(`/api/ai-design/jobs/${first.id}`).expect(403);
+    await other.get(`/api/design-images/${done.resultImageId}`).expect(403);
+    await agent.get(`/api/design-images/${done.resultImageId}`).expect(200).expect("Content-Type", /image\/png/);
+    assert.equal((await other.get(`/api/ai-design/chats/${body.chatId}`).expect(200)).body.data.length, 0);
+    assert.ok((await agent.get("/api/ai-design/chats").expect(200)).body.data.some((row: any) => row.chatId === body.chatId));
+    rejectProvider = true;
+    const second = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, requestId: randomUUID(), sourceImageId: done.resultImageId }).expect(202)).body.data;
+    const failed = await complete(second.id); assert.equal(failed.status, "failed"); assert.doesNotMatch(failed.message, /private-key-should-not-leak/); assert.equal(calls, 2);
+    const third = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, requestId: randomUUID(), sourceImageId: image }).expect(202)).body.data;
+    const limited = await complete(third.id); assert.equal(limited.status, "failed"); assert.match(limited.message, /allowance/); assert.equal(calls, 2);
+    const stale = await AiDesignJob.create({ owner: aliceId, chatId: randomUUID(), requestId: randomUUID(), prompt: "Interrupted", createdAt: new Date(Date.now() - 360000) });
+    const recovered = (await agent.get(`/api/ai-design/jobs/${stale._id}`).expect(200)).body.data; assert.equal(recovered.status, "failed"); assert.equal(calls, 2);
+    await mutation(alice, "post", "/api/ai-design/jobs", await csrf(alice)).send(body).expect(503);
+    assert.equal((await request(app).get("/api/ai-design/status").expect(200)).body.data.enabled, false);
+  } finally { globalThis.fetch = originalFetch; }
+});

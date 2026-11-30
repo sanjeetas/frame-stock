@@ -1,5 +1,10 @@
 import { z } from "zod";
 const schema = z.object({
+  AI_DESIGN_ENABLED: z.preprocess(v => typeof v === "boolean" ? String(v) : v, z.enum(["true", "false"]).default("false")).transform(v => v === "true"),
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_IMAGE_MODEL: z.string().regex(/^gpt-image-[a-z0-9.-]+$/).default("gpt-image-2.5-sunburst"),
+  AI_DESIGN_DAILY_LIMIT: z.coerce.number().int().min(1).max(100).default(3),
+  AI_DESIGN_GLOBAL_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(10),
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
@@ -30,6 +35,7 @@ export function parseConfig(
       input.RENDER_EXTERNAL_URL ||
       "http://localhost:5173",
   });
+  if (env.AI_DESIGN_ENABLED && !env.OPENAI_API_KEY?.trim()) throw new Error("OPENAI_API_KEY is required when AI_DESIGN_ENABLED=true");
   const frontend = new URL(env.FRONTEND_ORIGIN);
   if (!["http:", "https:"].includes(frontend.protocol))
     throw new Error("Frontend origin must use HTTP or HTTPS");

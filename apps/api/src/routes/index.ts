@@ -1,3 +1,4 @@
+import { createAiDesignService, aiDesignStatus } from "../services/ai-design.service.js";
 import { productImage } from "../product-images.js";
 import { pipeline } from "node:stream/promises";
 import { bucket, storageStatus } from "../services/blob.service.js";
@@ -41,6 +42,17 @@ export function resourceRoutes(auth: AuthService, config: Config) {
       },
     },
   });
+  const aiDesign = createAiDesignService(config);
+  r.get("/ai-design/status", (_req, res) => ok(res, aiDesignStatus(config)));
+  r.get("/ai-design/chats", identity, async (req, res) => ok(res, await aiDesign.chats(req.identity!.userId)));
+  r.get("/ai-design/chats/:chatId", identity, validate({ params: z.object({ chatId: z.uuid() }).strict() }), async (req, res) => ok(res, await aiDesign.history(req.identity!.userId, req.validated.params.chatId)));
+  r.get("/ai-design/jobs/:id", identity, validate({ params: s.idParams }), async (req, res) => ok(res, await aiDesign.get(req.identity!.userId, req.validated.params.id)));
+  r.post("/ai-design/images", identity, protect, writeLimit, validate({ query: z.object({ accountId: z.string().regex(/^[a-f\d]{24}$/i) }).strict() }), express.raw({ type: "application/octet-stream", limit: "8mb" }), async (req, res) => {
+    if (!aiDesignStatus(config).enabled) throw new AppError(503, "AI_NOT_CONFIGURED", "AI editing is awaiting the site's API connection.");
+    if (req.validated.query.accountId !== req.identity!.userId) throw new AppError(403, "FORBIDDEN", "Your account changed. Sign in again before sending this design.");
+    ok(res, await uploadDesignImage(req.identity!.userId, req.body, config), 201);
+  });
+  r.post("/ai-design/jobs", identity, protect, writeLimit, validate({ body: z.object({ chatId: z.uuid(), requestId: z.uuid(), prompt: z.string().trim().min(3).max(2000), accountId: z.string().regex(/^[a-f\d]{24}$/i), sourceImageId: z.string().regex(/^[a-f\d]{24}$/i).optional() }).strict() }), async (req, res) => ok(res, await aiDesign.start(req.identity!.userId, req.validated.body), 202));
   r.get("/library", validate({ query: s.productQuery }), async (req, res) => {
     req.validated.query.group = "Image Library";
     await catalog.list(req, res, () => {});

@@ -1,3 +1,4 @@
+import { AiDesignJob, AiDesignLedger } from "./models/ai-design.model.js";
 import { startupFailure } from "./config/startup-error.js";
 import { seedImageLibrary } from "./services/library-seed.service.js";
 import { bootstrapApplication, seedRequestedGiftProducts } from "./services/bootstrap.service.js";
@@ -17,6 +18,8 @@ async function start() {
   await connectDatabase(config.MONGODB_URI);
   startupStage = "initialisation";
   await Promise.all([
+    AiDesignJob.init(),
+    AiDesignLedger.init(),
     User.init(),
     Session.init(),
     RefreshToken.init(),
