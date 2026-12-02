@@ -1,5 +1,4 @@
 import { useId, type CSSProperties } from "react";
-import { LetterShine } from "./LetterShine";
 
 export interface BannerPhrase { label: string; x: number; y: number; width: number; height: number }
 export const signagePhrases: BannerPhrase[] = [
@@ -33,12 +32,16 @@ export const printingPhrases: BannerPhrase[] = [
 export function BannerHighlights({ source, phrases }: { source: string; phrases: BannerPhrase[] }) {
   const id = useId().replace(/:/g, "");
   return <g className="banner-phrase-layers" data-phrase-count={phrases.length} aria-hidden="true" style={{ "--phrase-cycle": `${phrases.length * .95}s` } as CSSProperties}>
-    <defs>{phrases.map((phrase, index) => <clipPath key={phrase.label + index} id={`${id}-phrase-${index}`}><rect x={phrase.x} y={phrase.y} width={phrase.width} height={phrase.height} /></clipPath>)}</defs>
+    <defs>
+      <filter id={`${id}-letters`} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .65 .65 .65 0 -.38" /><feComposite in2="SourceAlpha" operator="in" /></filter>
+      <mask id={`${id}-ink`} maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="750" style={{ maskType: "alpha" }}><image href={source} width="1600" height="750" filter={`url(#${id}-letters)`} /></mask>
+      <linearGradient id={`${id}-rainbow`}><stop stopColor="#00cfff" stopOpacity="0"/><stop offset=".2" stopColor="#00eaff"/><stop offset=".4" stopColor="#f526cc"/><stop offset=".52" stopColor="#fff8ce"/><stop offset=".65" stopColor="#ffffff"/><stop offset=".8" stopColor="#ab83ff"/><stop offset="1" stopColor="#00cfff" stopOpacity="0"/></linearGradient>
+      {phrases.map((phrase, index) => <clipPath key={phrase.label + index} id={`${id}-phrase-${index}`}><rect x={phrase.x} y={phrase.y} width={phrase.width} height={phrase.height} /></clipPath>)}</defs>
     {phrases.map((phrase, index) => <g key={phrase.label + index}>
       <rect x={phrase.x} y={phrase.y} width={phrase.width} height={phrase.height} fill="#002b55" />
       <g className="banner-phrase banner-animated" data-phrase={phrase.label} style={{ transformOrigin: `${phrase.x + phrase.width / 2}px ${phrase.y + phrase.height / 2}px`, animationDelay: `${index * .95}s` }}>
         <image href={source} width="1600" height="750" clipPath={`url(#${id}-phrase-${index})`} />
-        <g className="banner-phrase-light banner-animated" style={{ animationDelay: `${index * .95}s` }}><LetterShine source={source} {...phrase} /></g>
+        <g className="banner-phrase-light banner-animated" style={{ animationDelay: `${index * .95}s` }}><g clipPath={`url(#${id}-phrase-${index})`}><g mask={`url(#${id}-ink)`}><g className="banner-phrase-ray banner-animated" style={{ "--shine-travel": `${phrase.width + 140}px` } as CSSProperties}><rect x={phrase.x - 140} y={phrase.y} width="140" height={phrase.height} fill={`url(#${id}-rainbow)`} /></g></g></g></g>
       </g>
     </g>)}
   </g>;

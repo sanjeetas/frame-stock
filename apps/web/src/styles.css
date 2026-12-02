@@ -1196,7 +1196,7 @@
 /* Printed words take turns rising and catching a rainbow light. */
 .banner-phrase { animation: phulo-phrase-focus var(--phrase-cycle) ease-in-out infinite; }
 .banner-phrase-light { opacity: 0; animation: phulo-phrase-glow var(--phrase-cycle) ease-in-out infinite; }
-.banner-phrase-light .letter-shine-ray { animation-duration: .95s; }
+.banner-phrase-ray { animation: phulo-letter-light .95s ease-in-out infinite; }
 .phulo-slider .letter-shine-ray { filter: none; }
 .phulo-slider .phulo-brand-motion .letter-shine-ray,
 .phulo-slider .phulo-centre-logo-motion .letter-shine-ray { animation-duration: 3.2s; }
@@ -1222,7 +1222,7 @@
 }
 
 /* Glow follows the masked letters, never the rectangular image crop. */
-.banner-phrase-light .letter-shine { filter: none; }
+
 .banner-phrase-layers[data-phrase-count="6"] .banner-phrase { animation-name: phulo-short-phrase-focus; }
 .banner-phrase-layers[data-phrase-count="6"] .banner-phrase-light { animation-name: phulo-short-phrase-glow; }
 @keyframes phulo-short-phrase-focus {
