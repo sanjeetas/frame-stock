@@ -1192,3 +1192,41 @@
 }
 .welcome-voice-control:focus-visible { outline: 3px solid #a80a71; outline-offset: 2px; }
 .welcome-voice-control:disabled { cursor: default; color: #526477; }
+
+/* Printed words take turns rising and catching a rainbow light. */
+.banner-phrase { animation: phulo-phrase-focus var(--phrase-cycle) ease-in-out infinite; }
+.banner-phrase-light { opacity: 0; animation: phulo-phrase-glow var(--phrase-cycle) ease-in-out infinite; }
+.banner-phrase-light .letter-shine-ray { animation-duration: .95s; }
+.phulo-slider .letter-shine-ray { filter: none; }
+.phulo-slider .phulo-brand-motion .letter-shine-ray,
+.phulo-slider .phulo-centre-logo-motion .letter-shine-ray { animation-duration: 3.2s; }
+.phulo-signage-float { transform-origin: 800px 375px; animation: phulo-signage-float 5.4s ease-in-out infinite; }
+.phulo-orbit-art { transform-origin: 908px 253px; animation: phulo-ring-float 5.4s ease-in-out infinite; }
+@keyframes phulo-phrase-focus {
+  0%, 7% { transform: translateY(0) scale(1); filter: none; }
+  2%, 5% { transform: translateY(-3px) scale(1.1); filter: none; }
+  8%, 100% { transform: translateY(0) scale(1); filter: none; }
+}
+@keyframes phulo-phrase-glow { 0%, 7%, 100% { opacity: 0; } 1.5%, 5.5% { opacity: 1; } }
+@keyframes phulo-signage-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes phulo-ring-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.phulo-slider-slide[data-position="next"] { transform: translateX(100%); }
+.phulo-slider-slide[data-position="previous"] { transform: translateX(-100%); }
+.phulo-slider-slide[data-position="active"] { transform: translateX(0); }
+.phulo-slider[data-motion="false"] .phulo-orbit-art,
+.phulo-slider-slide:not([data-active="true"]) .phulo-orbit-art { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .banner-phrase, .banner-phrase-light, .phulo-signage-float, .phulo-orbit-art { animation: none !important; }
+  .banner-phrase-light { display: none; }
+  .phulo-slider-slide[data-position] { transform: none; }
+}
+
+/* Glow follows the masked letters, never the rectangular image crop. */
+.banner-phrase-light .letter-shine { filter: none; }
+.banner-phrase-layers[data-phrase-count="6"] .banner-phrase { animation-name: phulo-short-phrase-focus; }
+.banner-phrase-layers[data-phrase-count="6"] .banner-phrase-light { animation-name: phulo-short-phrase-glow; }
+@keyframes phulo-short-phrase-focus {
+  0%, 16%, 100% { transform: translateY(0) scale(1); }
+  5%, 12% { transform: translateY(-3px) scale(1.1); }
+}
+@keyframes phulo-short-phrase-glow { 0%, 16%, 100% { opacity: 0; } 4%, 13% { opacity: 1; } }

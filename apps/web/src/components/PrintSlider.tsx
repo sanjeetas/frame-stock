@@ -27,7 +27,7 @@ export const originalSlides = [
   id: slide.image,
   title: slide.title,
   kind: "original",
-  duration: slide.image === "phulo-printing.webp" ? 18000 : 6500,
+  duration: slide.image === "phulo-printing.webp" ? 18000 : 13300,
   content: slide.image === "phulo-printing.webp" ? <OrbitBanner /> : <SignageBanner source={asset(`assets/slides/${slide.image}`)} alt={slide.alt} />,
 }));
 
@@ -37,8 +37,6 @@ export function PrintSlider({ slides = originalSlides, label = "PHULO printing h
 } = {}) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [motionPaused, setMotionPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
   const [reducedMotion, setReducedMotion] = useState(false);
   const touchStart = useRef<number | null>(null);
@@ -48,7 +46,7 @@ export function PrintSlider({ slides = originalSlides, label = "PHULO printing h
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const motion = () => {
       setReducedMotion(media.matches);
-      if (media.matches) { setPaused(true); setMotionPaused(true); }
+      if (media.matches) { setPaused(true); }
     };
     const visibility = () => setHidden(document.hidden);
     motion();
@@ -61,13 +59,12 @@ export function PrintSlider({ slides = originalSlides, label = "PHULO printing h
   }, []);
 
   useEffect(() => {
-    if (paused || hovered || hidden || slides.length < 2) return;
+    if (paused || hidden || slides.length < 2) return;
     const timer = window.setTimeout(() => setActive((value) => (value + 1) % slides.length), current.duration || 5500);
     return () => window.clearTimeout(timer);
-  }, [paused, hovered, hidden, slides.length, active, current.duration]);
+  }, [paused, hidden, slides.length, active, current.duration]);
 
   function select(index: number) {
-    setPaused(true);
     setActive((index + slides.length) % slides.length);
   }
 
@@ -76,10 +73,8 @@ export function PrintSlider({ slides = originalSlides, label = "PHULO printing h
       className="phulo-slider mb-6"
       aria-label={label}
       aria-roledescription="carousel"
-      data-motion={!motionPaused && !hidden && !reducedMotion}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setPaused(true)}
+      data-motion={!paused && !hidden && !reducedMotion}
+      onFocusCapture={event => { if (!(event.target as HTMLElement).closest(".phulo-slider-controls")) setPaused(true); }}
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
@@ -110,6 +105,7 @@ export function PrintSlider({ slides = originalSlides, label = "PHULO printing h
             inert={active % slides.length !== index}
             data-active={active % slides.length === index}
             data-kind={slide.kind || "original"}
+            data-position={active % slides.length === index ? "active" : (active + slides.length - 1) % slides.length === index ? "previous" : "next"}
           >
             {slide.content}
           </div>
@@ -140,11 +136,11 @@ export function PrintSlider({ slides = originalSlides, label = "PHULO printing h
         <button
           type="button"
           className="phulo-slider-arrow"
-          aria-label={motionPaused ? "Play banners" : "Pause banners"}
-          onClick={() => { setMotionPaused(!motionPaused); setPaused(!motionPaused); }}
+          aria-label={paused ? "Play banners" : "Pause banners"}
+          onClick={() => setPaused(value => !value)}
           disabled={reducedMotion}
           title={reducedMotion ? "Automatic slides are off for reduced motion" : undefined}
-        >{motionPaused ? <Play size={17} /> : <Pause size={17} />}</button>
+        >{paused ? <Play size={17} /> : <Pause size={17} />}</button>
       </div>}
     </section>
   );

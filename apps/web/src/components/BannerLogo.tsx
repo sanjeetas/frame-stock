@@ -1,3 +1,4 @@
+import { BannerHighlights, signagePhrases } from "./BannerHighlights";
 import { LetterShine } from "./LetterShine";
 import { useId } from "react";
 
@@ -25,7 +26,10 @@ export function BannerLogo({ source, variant }: {
 
 export function SignageBanner({ source, alt }: { source: string; alt: string }) {
   return <svg className="phulo-photo-banner" viewBox="0 0 1600 750" role="img" aria-label={alt}>
-    <image href={source} width="1600" height="750" />
-    <BannerLogo source={source} variant="signage" />
+    <g className="phulo-signage-float banner-animated">
+      <image href={source} width="1600" height="750" />
+      <BannerLogo source={source} variant="signage" />
+      <BannerHighlights source={source} phrases={signagePhrases} />
+    </g>
   </svg>;
 }
