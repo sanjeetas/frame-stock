@@ -138,12 +138,41 @@ export async function cancelOrder(id: string, owner: string) {
     );
   return orderDto(o);
 }
-export async function updateOrderStatus(id: string, status: string) {
-  const o = await Order.findByIdAndUpdate(
-    id,
-    { $set: { status } },
+export async function approveOrder(id: string, finalTotal: number) {
+  const o = await Order.findOneAndUpdate(
+    { _id: id, status: { $in: ["pending", "confirmed"] }, approvedAt: null },
+    { $set: { status: "confirmed", approvedAt: new Date(), approvedTotal: finalTotal } },
     { returnDocument: "after", runValidators: true },
   );
-  if (!o) throw new AppError(404, "NOT_FOUND", "Order not found.");
+  if (!o) throw new AppError(409, "ORDER_APPROVAL_LOCKED", "Only pending orders can be approved. Refresh the order before continuing.");
   return orderDto(o);
+}
+export async function selectCod(id: string, owner: string) {
+  await ownedOrder(id, owner);
+  const o = await Order.findOneAndUpdate(
+    { _id: id, owner, status: "confirmed", approvedAt: { $ne: null }, approvedTotal: { $ne: null }, address: /\S/, razorpayOrderId: { $exists: false }, razorpayCreatingAt: null, paymentStatus: { $nin: ["paid", "review", "initiated"] }, "items.kind": { $ne: "image" } },
+    { $set: { paymentMethod: "cod" } },
+    { returnDocument: "after", runValidators: true },
+  );
+  if (!o) throw new AppError(409, "PAYMENT_NOT_AVAILABLE", "Cash on Delivery is available only for approved physical-product orders with a delivery address.");
+  return orderDto(o);
+}
+export async function updateOrderStatus(id: string, status: string, paymentReceived = false) {
+  const o = await Order.findById(id);
+  if (!o) throw new AppError(404, "NOT_FOUND", "Order not found.");
+  const allowed: Record<string, string[]> = { pending: ["cancelled"], confirmed: ["dispatched", "completed", "cancelled"], dispatched: ["completed"], completed: [], cancelled: [] };
+  if (status === "cancelled" && (o.razorpayOrderId || o.razorpayCreatingAt) && !(o.razorpayAmount && o.refundedAmount >= o.razorpayAmount)) throw new AppError(409, "PAYMENT_RECONCILIATION", "Online checkout has started. Reconcile the payment and any refund in Razorpay before cancellation; contact the site administrator.");
+  if (["dispatched", "completed"].includes(status) && o.paymentMethod === "online" && o.paymentStatus !== "paid") throw new AppError(409, "PAYMENT_UNVERIFIED", "Wait for a captured payment before dispatching or completing an online-payment order.");
+  if (status === o.status) return orderDto(o);
+  if (!allowed[o.status]?.includes(status) || (["confirmed", "dispatched", "completed"].includes(status) && !o.approvedAt))
+    throw new AppError(409, "ORDER_TRANSITION", "Approve the order with its final amount first. Completed and cancelled orders cannot be reopened.");
+  if (status === "completed" && o.paymentMethod === "cod" && !paymentReceived) throw new AppError(409, "COD_NOT_COLLECTED", "Confirm Cash on Delivery collection before completing this order.");
+  const updated = await Order.findOneAndUpdate({ _id: id, status: o.status }, { $set: { status, ...(status === "completed" && o.paymentMethod === "cod" ? { paymentStatus: "paid", paidAt: new Date() } : {}) } }, { returnDocument: "after", runValidators: true });
+  if (!updated) throw new AppError(409, "ORDER_CHANGED", "This order changed. Refresh before continuing.");
+  return orderDto(updated);
+}
+
+export async function orderOverview() {
+  const rows = await Order.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]);
+  return Object.fromEntries(["pending", "confirmed", "dispatched", "completed", "cancelled"].map(status => [status, rows.find(row => row._id === status)?.count || 0]));
 }

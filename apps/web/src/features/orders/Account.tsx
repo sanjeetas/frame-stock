@@ -1,3 +1,4 @@
+import { payApprovedOrder } from "./razorpayCheckout";
 import { useState } from "react";
 import { Download, Trash2, PenLine } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
@@ -33,14 +34,17 @@ export function Account({
         ? "/designs?page=" + designPage + "&limit=10"
         : null,
     );
+  const gateway = useApiQuery<{ ready: boolean; testMode: boolean }>(user ? "/payments/status" : null);
+  const [paymentMessage, setPaymentMessage] = useState("");
+  async function onlinePayment(o: Order) { setBusy(o.id); setPaymentMessage(""); setError(""); try { await payApprovedOrder(o.id, setPaymentMessage); } catch (e) { setError((e as Error).message); } finally { setBusy(""); orders.reload(); } }
   const [editing, setEditing] = useState<Design | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState("");
-  async function mutate(key: string, path: string, method: string) {
+  async function mutate(key: string, path: string, method: string, body: object = {}) {
     setBusy(key);
     setError("");
     try {
-      await api(path, { method, body: {} });
+      await api(path, { method, body });
       orders.reload();
       designs.reload();
     } catch (e) {
@@ -106,12 +110,14 @@ export function Account({
         </p>
       </div>
       {error && <ErrorState message={error} />}
+      {paymentMessage && <p role="status" className="rounded-xl bg-cyan-50 p-4 text-sm">{paymentMessage}</p>}
       <div>
         <h2 className="mb-5 text-xl font-bold">
           {downloadsOnly
             ? "HD license requests & downloads"
             : "My printing orders"}
         </h2>
+        <Button size="sm" variant="outline" disabled={orders.loading || !!busy} onClick={orders.reload}>Refresh orders</Button>
         {orders.loading ? (
           <Loading />
         ) : orders.error ? (
@@ -171,6 +177,19 @@ export function Account({
                       )}
                     </div>
                   ))}
+                </div>
+                <div className="my-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                  <strong>{o.status === "cancelled" ? "Order cancelled" : o.approvedAt ? "Approved by PHULO" : o.status === "completed" ? "Order completed" : "Approval pending"}</strong>
+                  {!o.approvedAt && o.status === "pending" && <p>PHULO will review your artwork, delivery and final price. Payment methods become available only after approval. No money has been collected here.</p>}
+                  {o.paymentStatus === "paid" && <p className="font-semibold text-emerald-700">{o.paymentMethod === "cod" ? "Cash on Delivery payment received" : "Online payment verified"}{ o.paidAt ? " · " + new Date(o.paidAt).toLocaleDateString() : ""}</p>}
+                  {o.paymentStatus === "review" && <p className="text-amber-800">Payment/refund needs PHULO review. Do not pay again.</p>}
+                  {o.paymentStatus === "initiated" && <p>Online checkout started. Refresh this order to check payment before retrying.</p>}
+                  {o.approvedAt && <><p>Approved total: <strong>{money(o.approvedTotal ?? o.total)}</strong> · Approved {new Date(o.approvedAt).toLocaleDateString()}</p>
+                    {o.status === "confirmed" && o.paymentStatus !== "paid" && o.paymentStatus !== "review" && <><p>Choose how to pay for your approved order:</p><div className="flex flex-wrap gap-3"><Button size="sm" variant="outline" disabled={!!busy || !o.codAvailable || o.paymentMethod === "cod"} onClick={() => mutate(o.id, `/orders/${o.id}/payment`, "PATCH", { method: "cod" })}>{o.paymentMethod === "cod" ? "Cash on Delivery selected" : "Cash on Delivery"}</Button><Button size="sm" variant="outline" disabled={!!busy || !gateway.data?.data.ready} onClick={() => void onlinePayment(o)}>{gateway.data?.data.ready ? "Pay online with Razorpay" : "Online payment · setup pending"}</Button></div>
+                      {!o.codAvailable && !["initiated", "paid", "review"].includes(o.paymentStatus) && <p>COD needs a delivery address and is not available for digital downloads. Contact PHULO to arrange payment.</p>}
+                      <p className="text-xs text-slate-500">{gateway.data?.data.ready ? "Razorpay handles UPI/card payment securely. We mark payment paid only after provider verification." : "Online payment is not active until PHULO connects Razorpay. No online payment is collected yet."}</p></>}
+                    {o.paymentMethod === "cod" && <p>Payment method: Cash on Delivery. {o.paymentStatus === "paid" ? "PHULO has confirmed collection." : `Pay ${money(o.approvedTotal ?? o.total)} on delivery.`}</p>}
+                  </>}
                 </div>
                 {o.status === "pending" && (
                   <Button

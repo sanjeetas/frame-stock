@@ -282,6 +282,8 @@ test("catalog pagination, server-calculated order price, ownership and private f
     .set("Content-Type", "application/octet-stream")
     .send(original)
     .expect(200);
+  await mutation(admin, "patch", "/api/admin/orders/" + orderId + "/approve", csrfAdmin)
+    .send({ finalTotal: 900 }).expect(200);
   await mutation(admin, "patch", "/api/admin/orders/" + orderId, csrfAdmin)
     .send({ status: "completed" })
     .expect(200);
@@ -1577,7 +1579,102 @@ test("AI jobs enforce authentication, ownership, idempotency and daily allowance
     const limited = await complete(third.id); assert.equal(limited.status, "failed"); assert.match(limited.message, /allowance/); assert.equal(calls, 2);
     const stale = await AiDesignJob.create({ owner: aliceId, chatId: randomUUID(), requestId: randomUUID(), prompt: "Interrupted", createdAt: new Date(Date.now() - 360000) });
     const recovered = (await agent.get(`/api/ai-design/jobs/${stale._id}`).expect(200)).body.data; assert.equal(recovered.status, "failed"); assert.equal(calls, 2);
-    await mutation(alice, "post", "/api/ai-design/jobs", await csrf(alice)).send(body).expect(503);
+    const disabledApp = await createApp(config), disabledAgent = request.agent(disabledApp), disabledToken = await csrf(disabledAgent);
+    await login(disabledAgent, "alice@example.test", disabledToken);
+    await mutation(disabledAgent, "post", "/api/ai-design/jobs", disabledToken).send(body).expect(503);
     assert.equal((await request(app).get("/api/ai-design/status").expect(200)).body.data.enabled, false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("approval gates payment; only the owner can select COD and terminal orders stay closed", async () => {
+  const isolatedApp = await createApp(config);
+  const shopper = request.agent(isolatedApp), other = request.agent(isolatedApp), manager = request.agent(isolatedApp);
+  const token = await csrf(shopper), otherToken = await csrf(other), managerToken = await csrf(manager);
+  await login(shopper, "alice@example.test", token); await login(other, "bob@example.test", otherToken); await login(manager, "admin@example.test", managerToken);
+  const p = await Product.create({ slug: "cod-approval-test", title: "COD gift", category: "Gifts", group: "Gifting Items", kind: "product", pricingMode: "fixed", price: 4000 });
+  const body = { name: "Alice", phone: "9876543210", address: "Example delivery address", items: [{ productId: p.id, quantity: 1 }] };
+  const placed = (await mutation(shopper, "post", "/api/orders", token).send(body).expect(201)).body.data;
+  assert.equal(placed.approvedAt, null); assert.equal(placed.codAvailable, false);
+  await mutation(shopper, "patch", `/api/orders/${placed.id}/payment`, token).send({ method: "cod" }).expect(409);
+  await mutation(shopper, "patch", `/api/admin/orders/${placed.id}/approve`, token).send({ finalTotal: 4100 }).expect(403);
+  await manager.patch(`/api/admin/orders/${placed.id}/approve`).send({ finalTotal: 4100 }).expect(403);
+  await mutation(manager, "patch", `/api/admin/orders/${placed.id}`, managerToken).send({ status: "completed" }).expect(409);
+  for (const finalTotal of [-1, 1.001, 10000001]) await mutation(manager, "patch", `/api/admin/orders/${placed.id}/approve`, managerToken).send({ finalTotal }).expect(400);
+  const approved = (await mutation(manager, "patch", `/api/admin/orders/${placed.id}/approve`, managerToken).send({ finalTotal: 4100.25 }).expect(200)).body.data;
+  assert.equal(approved.status, "confirmed"); assert.equal(approved.approvedTotal, 4100.25); assert.equal(approved.codAvailable, true);
+  await mutation(manager, "patch", `/api/admin/orders/${placed.id}/approve`, managerToken).send({ finalTotal: 1 }).expect(409);
+  await mutation(other, "patch", `/api/orders/${placed.id}/payment`, otherToken).send({ method: "cod" }).expect(403);
+  await mutation(shopper, "patch", `/api/orders/${placed.id}/payment`, token).send({ method: "online" }).expect(400);
+  const cod = (await mutation(shopper, "patch", `/api/orders/${placed.id}/payment`, token).send({ method: "cod" }).expect(200)).body.data;
+  assert.equal(cod.paymentMethod, "cod"); assert.equal(cod.paymentStatus, "unpaid");
+  await mutation(manager, "patch", `/api/admin/orders/${placed.id}`, managerToken).send({ status: "dispatched" }).expect(200);
+  await mutation(shopper, "patch", `/api/orders/${placed.id}/payment`, token).send({ method: "cod" }).expect(409);
+  await mutation(manager, "patch", `/api/admin/orders/${placed.id}`, managerToken).send({ status: "completed" }).expect(409);
+  const collected = (await mutation(manager, "patch", `/api/admin/orders/${placed.id}`, managerToken).send({ status: "completed", paymentReceived: true }).expect(200)).body.data;
+  assert.equal(collected.paymentStatus, "paid");
+  await mutation(manager, "patch", `/api/admin/orders/${placed.id}`, managerToken).send({ status: "pending" }).expect(409);
+  await shopper.get("/api/admin/orders-overview").expect(403);
+  assert.ok((await manager.get("/api/admin/orders-overview").expect(200)).body.data.completed > 0);
+  const digital = await Product.create({ slug: "cod-digital-test", title: "Digital file", category: "Art", group: "Image Library", kind: "image", price: 100 });
+  const digitalOrder = (await mutation(shopper, "post", "/api/orders", token).send({ ...body, items: [{ productId: digital.id, quantity: 1 }] }).expect(201)).body.data;
+  await mutation(manager, "patch", `/api/admin/orders/${digitalOrder.id}/approve`, managerToken).send({ finalTotal: 100 }).expect(200);
+  await mutation(shopper, "patch", `/api/orders/${digitalOrder.id}/payment`, token).send({ method: "cod" }).expect(409);
+  const noAddress = (await mutation(shopper, "post", "/api/orders", token).send({ ...body, address: "" }).expect(201)).body.data;
+  await mutation(manager, "patch", `/api/admin/orders/${noAddress.id}/approve`, managerToken).send({ finalTotal: 4000 }).expect(200);
+  await mutation(shopper, "patch", `/api/orders/${noAddress.id}/payment`, token).send({ method: "cod" }).expect(409);
+});
+
+test("Razorpay checkout uses approved server amount, reuses provider orders and verifies capture and webhooks", async () => {
+  const { createPaymentService, paymentReadiness } = await import("../src/services/payment.service.js");
+  const { Order } = await import("../src/models/order.model.js");
+  const { createHmac } = await import("node:crypto");
+  const payConfig = { ...config, RAZORPAY_KEY_ID: "rzp_test_example", RAZORPAY_KEY_SECRET: "test-secret-only", RAZORPAY_WEBHOOK_SECRET: "test-webhook-only" };
+  assert.equal(paymentReadiness(config).ready, false);
+  assert.equal(paymentReadiness({ ...payConfig, NODE_ENV: "production" }).ready, false);
+  let creates = 0, captured = false, refunded = 0;
+  const fake: typeof fetch = async (url, init) => {
+    assert.match(String(url), /^https:\/\/api\.razorpay\.com\/v1\//);
+    if (init?.method === "POST") { creates++; const data = JSON.parse(String(init.body)); assert.equal(data.amount, 425025); assert.equal(data.currency, "INR"); await new Promise(resolve => setTimeout(resolve, 20)); return Response.json({ id: "order_testorder", ...data }); }
+    return Response.json({ id: "pay_testpayment", order_id: "order_testorder", amount: 425025, currency: "INR", status: captured ? "captured" : "authorized", captured, amount_refunded: refunded });
+  };
+  const payments = createPaymentService(payConfig, fake);
+  const p = await Product.create({ slug: "razorpay-payment-test", title: "Payment test gift", category: "Gifts", group: "Gifting Items", kind: "product", pricingMode: "fixed", price: 4000 });
+  const order = await Order.create({ owner: aliceId, name: "Alice", phone: "9876543210", address: "Delivery address", items: [{ product: p!._id, title: "Gift", kind: "product", unit: "item", unitPrice: 4000, quantity: 1 }], total: 4000, needsQuote: false });
+  await assert.rejects(payments.checkout(String(order.id), aliceId), /approved/);
+  await assert.rejects(payments.checkout(String(order.id), bobId), /own|access|belong|Forbidden/i);
+  await Order.updateOne({ _id: order._id }, { $set: { status: "confirmed", approvedAt: new Date(), approvedTotal: 4250.25 } });
+  const concurrent = await Promise.allSettled([payments.checkout(String(order.id), aliceId), payments.checkout(String(order.id), aliceId)]);
+  assert.equal(concurrent.filter(row => row.status === "fulfilled").length, 1); assert.equal(creates, 1);
+  assert.equal((await payments.checkout(String(order.id), aliceId)).orderId, "order_testorder"); assert.equal(creates, 1);
+  const sign = (value: string | Buffer, secret: string) => createHmac("sha256", secret).update(value).digest("hex");
+  await assert.rejects(payments.verify(String(order.id), aliceId, "pay_testpayment", "order_testorder", "0".repeat(64)), /verification/);
+  await assert.rejects(payments.verify(String(order.id), aliceId, "pay_testpayment", "order_other", sign("order_other|pay_testpayment", payConfig.RAZORPAY_KEY_SECRET)), /verification/);
+  const signature = sign("order_testorder|pay_testpayment", payConfig.RAZORPAY_KEY_SECRET);
+  assert.equal((await payments.verify(String(order.id), aliceId, "pay_testpayment", "order_testorder", signature)).paymentStatus, "initiated");
+  captured = true;
+  const paid = await payments.verify(String(order.id), aliceId, "pay_testpayment", "order_testorder", signature);
+  assert.equal(paid.paymentStatus, "paid"); assert.equal(paid.status, "confirmed");
+  await assert.rejects(payments.checkout(String(order.id), aliceId), /unpaid/);
+  const payload = Buffer.from(JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_testpayment", order_id: "order_testorder", amount: 425025, currency: "INR", status: "captured", captured: true } } } }));
+  await assert.rejects(payments.webhook(payload, "f".repeat(64)), /signature/);
+  await payments.webhook(payload, sign(payload, payConfig.RAZORPAY_WEBHOOK_SECRET));
+  await payments.webhook(payload, sign(payload, payConfig.RAZORPAY_WEBHOOK_SECRET));
+  assert.equal((await Order.findById(order.id))!.paymentStatus, "paid");
+  const wrongAmount = Buffer.from(payload.toString().replace('"amount":425025', '"amount":1'));
+  await assert.rejects(payments.webhook(wrongAmount, sign(wrongAmount, payConfig.RAZORPAY_WEBHOOK_SECRET)), /amount/);
+  refunded = 425025;
+  const refund = Buffer.from(JSON.stringify({ event: "refund.processed", payload: { refund: { entity: { payment_id: "pay_testpayment" } } } }));
+  await payments.webhook(refund, sign(refund, payConfig.RAZORPAY_WEBHOOK_SECRET));
+  await payments.webhook(payload, sign(payload, payConfig.RAZORPAY_WEBHOOK_SECRET));
+  assert.equal((await Order.findById(order.id))!.paymentStatus, "review");
+  const originalFetch = globalThis.fetch; globalThis.fetch = fake;
+  try {
+    const wiredApp = await createApp(payConfig);
+    await request(wiredApp).post("/api/payments/razorpay/webhook").set("Content-Type", "application/json").set("X-Razorpay-Signature", sign(payload, payConfig.RAZORPAY_WEBHOOK_SECRET)).send(payload.toString()).expect(200);
+    await request(wiredApp).post("/api/payments/razorpay/webhook").set("Content-Type", "application/json").set("X-Razorpay-Signature", "0".repeat(64)).send(payload.toString()).expect(400);
+    const owner = request.agent(wiredApp); const token = await csrf(owner); await login(owner, "alice@example.test", token);
+    await owner.post(`/api/orders/${order.id}/checkout`).send({}).expect(403);
+    await mutation(owner, "post", `/api/orders/${order.id}/checkout`, token).send({ amount: 1 }).expect(400);
+    await request(wiredApp).post(`/api/orders/${order.id}/checkout`).send({}).expect(401);
   } finally { globalThis.fetch = originalFetch; }
 });

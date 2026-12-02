@@ -97,7 +97,7 @@ export async function downloadFile(
   userId: string,
 ) {
   const order = await ownedOrder(orderId, userId);
-  if (order.status !== "completed")
+  if (order.status !== "completed" || (order.paymentMethod === "online" && order.paymentStatus !== "paid"))
     throw new AppError(
       403,
       "PAYMENT_REQUIRED",

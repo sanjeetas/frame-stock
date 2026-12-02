@@ -37,5 +37,11 @@ export const adminUpdate: RequestHandler = async (req, res) =>
     await orders.updateOrderStatus(
       req.validated.params.id,
       req.validated.body.status,
+      req.validated.body.paymentReceived === true,
     ),
   );
+
+export const approve: RequestHandler = async (req, res) => ok(res, await orders.approveOrder(req.validated.params.id, req.validated.body.finalTotal));
+export const payment: RequestHandler = async (req, res) => ok(res, await orders.selectCod(req.validated.params.id, req.identity!.userId));
+
+export const overview: RequestHandler = async (_req, res) => ok(res, await orders.orderOverview());

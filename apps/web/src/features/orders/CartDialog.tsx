@@ -76,7 +76,7 @@ export function CartDialog({
       setSuccess(
         "Order request " +
           r.data.id +
-          " received. PHULO will confirm your quote and payment details.",
+          " received. PHULO will review and approve your final price. Payment choices appear in My account only after approval.",
       );
       onClear();
     } catch (e) {
@@ -103,8 +103,7 @@ export function CartDialog({
           Your order request
         </DialogTitle>
         <DialogDescription className="my-3 text-sm text-slate-500">
-          No payment is taken here. Availability, shipping and final pricing are
-          confirmed by PHULO.
+          No payment is taken here. PHULO must approve the final amount first. After approval, choose Cash on Delivery for eligible products in My account. Online payment appears only after Razorpay is activated.
         </DialogDescription>
         {items.map((i) => (
           <div

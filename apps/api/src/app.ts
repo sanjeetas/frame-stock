@@ -1,3 +1,4 @@
+import { createPaymentService } from "./services/payment.service.js";
 import { isAllowedOrigin } from "./config/origin.js";
 import { pipeline } from "node:stream/promises";
 import { bucket } from "./services/blob.service.js";
@@ -24,7 +25,7 @@ export async function createApp(config: Config) {
     helmet({
       crossOriginResourcePolicy: { policy: "same-site" },
       contentSecurityPolicy: {
-        directives: { imgSrc: ["'self'", "data:", "blob:", "https:"] },
+        directives: { imgSrc: ["'self'", "data:", "blob:", "https:"], scriptSrc: ["'self'", "https://checkout.razorpay.com"], frameSrc: ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"], connectSrc: ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"] },
       },
     }),
   );
@@ -41,6 +42,10 @@ export async function createApp(config: Config) {
     }),
   );
   app.use(cookieParser());
+  app.post("/api/payments/razorpay/webhook", rateLimit({ windowMs: 60000, limit: 120 }), express.raw({ type: "application/json", limit: "256kb" }), async (req, res) => {
+    if (!Buffer.isBuffer(req.body)) throw new AppError(400, "PAYMENT_INVALID", "Expected JSON webhook bytes.");
+    ok(res, await createPaymentService(config).webhook(req.body, req.get("X-Razorpay-Signature") || ""));
+  });
   app.use(express.json({ limit: "256kb" }));
   app.use("/api", (_req, res, next) => {
     res.set("Cache-Control", "no-store");

@@ -127,6 +127,13 @@ export interface Order {
   }[];
   total: number;
   needsQuote: boolean;
+  approvedAt: string | null;
+  approvedTotal: number | null;
+  paymentMethod: "cod" | "online" | null;
+  paymentStatus: "unpaid" | "initiated" | "paid" | "review";
+  paidAt: string | null;
+  codAvailable: boolean;
+  refundedAmount: number;
   status: "pending" | "confirmed" | "dispatched" | "completed" | "cancelled";
   createdAt: string;
 }

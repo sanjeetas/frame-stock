@@ -236,8 +236,11 @@ export const orderBody = z
       .max(30),
   })
   .strict();
+export const orderApproval = z.object({ finalTotal: z.number().finite().min(0).max(10000000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 0.00001, "Use at most two decimal places.") }).strict();
+export const orderPayment = z.object({ method: z.literal("cod") }).strict();
 export const orderStatus = z
   .object({
+    paymentReceived: z.boolean().optional(),
     status: z.enum([
       "pending",
       "confirmed",

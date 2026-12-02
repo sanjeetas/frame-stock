@@ -1,3 +1,4 @@
+import { createPaymentService, paymentReadiness } from "../services/payment.service.js";
 import { createAiDesignService, aiDesignStatus } from "../services/ai-design.service.js";
 import { productImage } from "../product-images.js";
 import { pipeline } from "node:stream/promises";
@@ -42,6 +43,10 @@ export function resourceRoutes(auth: AuthService, config: Config) {
       },
     },
   });
+  const payments = createPaymentService(config);
+  r.get("/payments/status", (_req, res) => ok(res, paymentReadiness(config)));
+  r.post("/orders/:id/checkout", identity, protect, writeLimit, validate({ params: s.idParams, body: z.object({}).strict() }), async (req, res) => ok(res, await payments.checkout(req.validated.params.id, req.identity!.userId)));
+  r.post("/orders/:id/payment-verify", identity, protect, writeLimit, validate({ params: s.idParams, body: z.object({ paymentId: z.string().regex(/^pay_[a-zA-Z0-9]+$/), orderId: z.string().regex(/^order_[a-zA-Z0-9]+$/), signature: z.string().regex(/^[a-f0-9]{64}$/i) }).strict() }), async (req, res) => ok(res, await payments.verify(req.validated.params.id, req.identity!.userId, req.validated.body.paymentId, req.validated.body.orderId, req.validated.body.signature)));
   const aiDesign = createAiDesignService(config);
   r.get("/ai-design/status", (_req, res) => ok(res, aiDesignStatus(config)));
   r.get("/ai-design/chats", identity, async (req, res) => ok(res, await aiDesign.chats(req.identity!.userId)));
@@ -223,6 +228,7 @@ export function resourceRoutes(auth: AuthService, config: Config) {
     validate({ body: s.orderBody }),
     orders.create,
   );
+  r.patch("/orders/:id/payment", protect, writeLimit, validate({ params: s.idParams, body: s.orderPayment }), orders.payment);
   r.get("/orders/:id", validate({ params: s.idParams }), orders.get);
   r.patch(
     "/orders/:id/cancel",
@@ -339,6 +345,8 @@ export function resourceRoutes(auth: AuthService, config: Config) {
         await files.savePreview(req.validated.params.id, req.body, config),
       ),
   );
+  r.patch("/admin/orders/:id/approve", protect, writeLimit, validate({ params: s.idParams, body: s.orderApproval }), orders.approve);
+  r.get("/admin/orders-overview", orders.overview);
   r.get("/admin/orders", validate({ query: s.orderQuery }), orders.adminList);
   r.patch(
     "/admin/orders/:id",

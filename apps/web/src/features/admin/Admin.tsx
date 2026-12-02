@@ -1,3 +1,4 @@
+import { PaymentSetup } from "./PaymentSetup";
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { Plus, Upload } from "lucide-react";
@@ -67,6 +68,7 @@ export function Admin() {
   const storage = useApiQuery<{ usedBytes: number; limitBytes: number }>(
     allowed ? "/admin/storage" : null,
   );
+  const overview = useApiQuery<{ pending: number; confirmed: number; dispatched: number; completed: number; cancelled: number }>(allowed ? "/admin/orders-overview" : null);
   async function removeOriginal() {
     if (
       !editing ||
@@ -104,16 +106,23 @@ export function Admin() {
       setBusy(false);
     }
   }
-  async function updateOrder(o: Order, next: string) {
+  async function approveOrder(o: Order, amount: number) {
+    setError(""); setBusy(true);
+    try {
+      await api(`/admin/orders/${o.id}/approve`, { method: "PATCH", body: { finalTotal: amount } });
+      orders.reload(); overview.reload(); setSuccess("Order approved. The customer can now choose an available payment method in My account.");
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function updateOrder(o: Order, next: string, paymentReceived: boolean) {
     setError("");
     setBusy(true);
     try {
       await api("/admin/orders/" + o.id, {
         method: "PATCH",
-        body: { status: next },
+        body: { status: next, paymentReceived },
       });
       orders.reload();
-      setSuccess("Order status updated.");
+      overview.reload(); setSuccess("Order status updated.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -238,6 +247,7 @@ export function Admin() {
     <section className="mx-auto max-w-7xl px-5 py-10">
       <p className="text-xs tracking-widest text-cyan-700">PHULO OPERATIONS</p>
       <h1 className="mt-2 mb-6 text-3xl font-bold">Admin dashboard</h1>
+      {overview.data && <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">{Object.entries(overview.data.data).map(([key, count]) => <button key={key} className="rounded-xl border border-slate-200 bg-white p-4 text-left" onClick={() => { setTab("orders"); setStatus(key); setOrderPage(1); }}><span className="block text-xs capitalize">{key === "pending" ? "Awaiting approval" : key}</span><strong className="text-2xl">{count}</strong></button>)}</div>}
       {storage.data && (
         <p className="mb-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
           Library storage:{" "}
@@ -246,7 +256,7 @@ export function Admin() {
           are stored in MongoDB and survive server restarts.
         </p>
       )}
-      <div className="mb-6 flex gap-3">
+      <div className="mb-6 flex flex-wrap gap-3">
         <Button
           variant={tab === "products" ? "default" : "outline"}
           onClick={() => setTab("products")}
@@ -259,6 +269,7 @@ export function Admin() {
         >
           Orders & HD access
         </Button>
+        <Button variant={tab === "payments" ? "default" : "outline"} onClick={() => setTab("payments")}>Payment setup</Button>
       </div>
       {error && <ErrorState message={error} />}
       {success && (
@@ -269,7 +280,7 @@ export function Admin() {
           {success}
         </p>
       )}
-      {tab === "products" ? (
+      {tab === "payments" ? <PaymentSetup /> : tab === "products" ? (
         <>
           <div className="mb-5 flex flex-wrap gap-3">
             <Input
@@ -370,10 +381,8 @@ export function Admin() {
       ) : (
         <>
           <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
-            Verify the final quote and payment outside this site before marking
-            an order completed. Completed orders unlock uploaded HD originals
-            only for that order’s authenticated owner. No automatic payment
-            gateway is configured.
+            <strong className="block">Order workflow</strong>
+            1. Review the customer address, quantities and artwork. 2. Enter the final total including delivery and tax, then press Approve order. 3. Customer chooses COD for eligible physical products; online payment appears when live Razorpay setup is complete. 4. Dispatch the order, then mark completed only after delivery and any required payment have been verified. Digital orders unlock HD files on completion; COD is not available for them. Approval never charges the customer.
           </div>
           <select
             aria-label="Filter orders by status"
@@ -433,14 +442,19 @@ export function Admin() {
                     {o.needsQuote ? " + quote items" : ""}
                   </p>
                   <p className="mb-4 text-xs text-slate-500">{o.notes}</p>
+                  <div className="mb-4 rounded-xl bg-slate-50 p-4 text-sm"><strong>{o.status === "cancelled" ? "Cancelled" : o.approvedAt ? "Approved by PHULO" : "Awaiting approval"}</strong>{o.approvedAt && <p>Final approved total: {money(o.approvedTotal ?? o.total)} · {new Date(o.approvedAt).toLocaleDateString()}</p>}<p>Payment: {o.paymentMethod === "cod" ? (o.paymentStatus === "paid" ? "Cash on Delivery collected" : "Cash on Delivery selected — collect on delivery") : o.paymentStatus === "paid" ? "Online payment verified" : o.paymentStatus === "review" ? "Payment/refund requires review" : o.paymentStatus === "initiated" ? "Razorpay checkout started, awaiting confirmation" : "No online payment recorded"}</p>{o.refundedAmount > 0 && <p>Provider-recorded refund: {money(o.refundedAmount)}. Review fulfilment and any remaining balance.</p>}</div>
+                  {(o.status === "pending" || (o.status === "confirmed" && !o.approvedAt)) && <form className="mb-4 flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); const value = String(new FormData(e.currentTarget).get("finalTotal")); if (window.confirm(`Approve this order for ${money(Number(value))}? This final total includes delivery and tax.`)) void approveOrder(o, Number(value)); }}><Field label="Final total in INR (including delivery and tax)">{id => <Input id={id} name="finalTotal" type="number" min="0" max="10000000" step="0.01" required defaultValue={o.needsQuote ? "" : o.total} placeholder="Enter agreed total" />}</Field><Button disabled={busy}>Approve order</Button><p className="w-full text-xs text-slate-500">This unlocks payment choices for the customer. It does not collect money.</p></form>}
+
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       void updateOrder(
                         o,
                         String(new FormData(e.currentTarget).get("status")),
+                        new FormData(e.currentTarget).get("paymentReceived") === "on",
                       );
                     }}
+                    key={o.id + o.status}
                     className="flex flex-wrap items-center gap-3"
                   >
                     <select
@@ -448,22 +462,15 @@ export function Admin() {
                       aria-label={"Status for order " + o.id}
                       defaultValue={o.status}
                     >
-                      {[
-                        "pending",
-                        "confirmed",
-                        "dispatched",
-                        "completed",
-                        "cancelled",
-                      ].map((s) => (
+                      {({ pending: ["pending", "cancelled"], confirmed: ["confirmed", "dispatched", "completed", "cancelled"], dispatched: ["dispatched", "completed"], completed: ["completed"], cancelled: ["cancelled"] }[o.status]).map((s) => (
                         <option key={s}>{s}</option>
                       ))}
                     </select>
-                    <Button size="sm" disabled={busy}>
+                    <Button size="sm" disabled={busy || o.status === "completed" || o.status === "cancelled"}>
                       Save status
                     </Button>
                     <label className="flex items-center gap-2 text-xs">
-                      <input type="checkbox" required />I verified any payment
-                      needed for completion
+                      <input type="checkbox" name="paymentReceived" required />I reviewed this change; if completing, I verified delivery and collected any COD payment
                     </label>
                   </form>
                 </Card>

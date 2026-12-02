@@ -1,3 +1,4 @@
+import { PaymentPreview } from "./features/orders/PaymentPreview";
 import { AiDesignWorkspace } from "./features/ai-design/AiDesignWorkspace";
 import { WelcomeVoice } from "./components/WelcomeVoice";
 import { HeaderLogo } from "./components/LetterShine";
@@ -212,7 +213,7 @@ export function App() {
         onBrowse={browse}
       />
       <main id="main-content" tabIndex={-1}>
-        {taxonomy.error && route !== "ai-design" && (
+        {taxonomy.error && route !== "ai-design" && route !== "payment-preview" && (
           <div className="mx-auto max-w-7xl px-5">
             <ErrorState
               message={"Category list could not be loaded. " + taxonomy.error}
@@ -360,6 +361,7 @@ export function App() {
             onOpen={(p) => setSelected(p)}
           />
         )}{" "}
+        {route === "payment-preview" && <PaymentPreview />}
         {route === "ai-design" && <AiDesignWorkspace key={auth.user?.id || "guest"} accountId={auth.user?.id} onSignIn={() => setAuthOpen(true)} />}
         {route === "library" && <Library onOpen={setSelected} />}
         {route === "downloads" && (
