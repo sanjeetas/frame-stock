@@ -1,3 +1,4 @@
+import { useProductFocus } from "../../hooks/useProductFocus";
 import { useEffect, useState } from "react";
 import { Image, Download, Search } from "lucide-react";
 import { useApiQuery } from "../../hooks/useApiQuery";
@@ -24,8 +25,9 @@ export function Library({ onOpen }: { onOpen: (product: Product) => void }) {
     ...(query ? { search: query } : {}),
   });
   const products = useApiQuery<Product[]>("/library?" + params);
+  const focusRef = useProductFocus(`${params}:${products.loading}:${products.data?.data.map(p => p.id).join(",")}`);
   return (
-    <section className="mx-auto max-w-7xl px-5 py-10">
+    <section ref={focusRef} data-product-collection className="mx-auto max-w-7xl px-5 py-10">
       <div className="collection-banner mb-7 rounded-3xl p-8 text-white">
         <p className="mb-3 flex items-center gap-2 text-sm font-bold tracking-widest text-cyan-100">
           <Image size={22} /> IMAGE LIBRARY
@@ -107,20 +109,21 @@ export function Library({ onOpen }: { onOpen: (product: Product) => void }) {
             {products.data.data.map((product) => (
               <article
                 key={product.id}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                data-product-card
+                className="product-focus-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
               >
                 <button
-                  className="block aspect-[3/2] w-full bg-slate-100"
+                  className="block overflow-hidden aspect-[3/2] w-full bg-slate-100"
                   aria-label={"View " + product.title}
                   onClick={() => onOpen(product)}
                 >
-                  <Artwork product={product} />
+                  <Artwork product={product} className="product-focus-art" />
                 </button>
                 <div className="p-5">
                   <p className="text-sm text-cyan-700">
                     {product.libraryCategory}
                   </p>
-                  <h2 className="my-2 text-lg font-semibold">
+                  <h2 className="product-focus-title my-2 text-lg font-semibold">
                     {product.title}
                   </h2>
                   <div className="flex flex-wrap items-center justify-between gap-3">

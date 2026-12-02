@@ -1,3 +1,4 @@
+import { useProductFocus } from "../../hooks/useProductFocus";
 import { CategorySlider } from "../../components/CategorySlider";
 import { useEffect, useState } from "react";
 import {
@@ -63,8 +64,9 @@ export function Catalog({
   const bannerPath = group === "All products" && !categoryId && !query
     ? null : "/products?" + bannerParams;
 
+  const focusRef = useProductFocus(`${params}:${loading}:${showFamilies}:${families.loading}:${data?.data.map(p => p.id).join(",")}:${families.data?.data.map(f => f.name).join(",")}`);
   return (
-    <section id="catalog" className="mx-auto max-w-7xl px-5 py-10">
+    <section ref={focusRef} data-product-collection id="catalog" className="mx-auto max-w-7xl px-5 py-10">
       <CategorySlider key={bannerPath || "phulo-originals"} path={bannerPath} title={title} onOpen={onOpen} />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -218,9 +220,10 @@ export function Catalog({
               {families.data?.data.map((family) => (
                 <button
                   key={family.name}
+                  data-product-card
                   type="button"
                   aria-label={`Browse ${family.name}`}
-                  className="overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition-shadow hover:shadow-lg"
+                  className="product-focus-card overflow-hidden rounded-2xl border bg-white text-left shadow-sm"
                   onClick={() => {
                     setCustomFamily(family.name);
                     setSearch("");
@@ -232,13 +235,13 @@ export function Catalog({
                         src={imageUrl(family.image)}
                         alt={family.sampleTitle || family.name}
                         loading="lazy"
-                        className="size-full object-contain"
+                        className="product-focus-art size-full object-contain"
                         referrerPolicy="no-referrer"
                       />
                     )}
                   </div>
                   <div className="p-4">
-                    <p className="font-semibold">{family.name}</p>
+                    <p className="product-focus-title font-semibold">{family.name}</p>
                     <p className="mt-1 text-sm text-slate-500">
                       {family.count} product types
                     </p>
@@ -258,7 +261,8 @@ export function Catalog({
             {data.data.map((p) => (
               <article
                 key={p.id}
-                className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-lg"
+                data-product-card
+                className="product-focus-card min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
               >
                 <div className="relative aspect-[1.1] overflow-hidden rounded-lg bg-slate-100">
                   <button
@@ -266,7 +270,7 @@ export function Catalog({
                     onClick={() => onOpen(p)}
                     aria-label={"View " + p.title}
                   >
-                    <Artwork product={p} />
+                    <Artwork product={p} className="product-focus-art" />
                   </button>
                   <button
                     className="absolute top-2 right-2 rounded-full bg-white p-2 text-primary shadow-sm"
@@ -293,7 +297,7 @@ export function Catalog({
                 </div>
                 <p className="mt-3 text-sm text-slate-500">{p.category}</p>
                 <button
-                  className="mt-1 min-h-10 max-w-full break-words text-left text-base font-semibold"
+                  className="product-focus-title mt-1 min-h-10 max-w-full break-words text-left text-base font-semibold"
                   onClick={() => onOpen(p)}
                 >
                   {p.title}

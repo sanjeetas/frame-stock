@@ -1221,3 +1221,29 @@
 .signage-train-photo { overflow: hidden; }
 @keyframes phulo-photo-train { from { transform: translateX(0); } to { transform: translateX(-750px); } }
 @media (prefers-reduced-motion: reduce) { .signage-photo-train { display: none; } }
+
+/* Scroll/hover focus changes the card surface, never the product's true colour. */
+.product-focus-card {
+  position: relative; isolation: isolate;
+  border-width: 2px; border-color: #e2e8f0;
+  transition: transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease;
+}
+.product-focus-art { transition: transform 350ms ease; }
+.product-focus-title { transition: color 220ms ease; }
+.product-focus-card[data-product-focus="true"] {
+  z-index: 1; border-color: transparent;
+  background: linear-gradient(125deg, #effcff, #fff3fa 53%, #fff9e8) padding-box,
+    linear-gradient(110deg, #00bcd9, #5783f4, #aa52dc, #ef389e, #ffba3c, #00bcd9) border-box;
+  background-size: 100% 100%, 250% 250%;
+  box-shadow: 0 9px 26px -15px #ad249b99, 0 2px 9px #06b6d41a;
+  transform: translateY(-3px) scale(1.012);
+  animation: phulo-product-rainbow 4.5s ease-in-out infinite alternate;
+}
+.product-focus-card[data-product-focus="true"] .product-focus-art { transform: scale(1.025); }
+.product-focus-card[data-product-focus="true"] .product-focus-title { color: #9f0b70; }
+@keyframes phulo-product-rainbow { from { background-position: 0 0, 0% 50%; } to { background-position: 0 0, 100% 50%; } }
+@media (prefers-reduced-motion: reduce) {
+  .product-focus-card, .product-focus-art, .product-focus-title { transition: none !important; }
+  .product-focus-card[data-product-focus="true"] { animation: none; transform: none; }
+  .product-focus-card[data-product-focus="true"] .product-focus-art { transform: none; }
+}
