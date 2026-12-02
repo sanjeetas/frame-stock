@@ -1,4 +1,3 @@
-import { BannerHighlights, printingPhrases } from "./BannerHighlights";
 import { LetterShine } from "./LetterShine";
 import { AnimatedPrinter } from "./AnimatedPrinter";
 import { BannerLogo } from "./BannerLogo";
@@ -36,7 +35,6 @@ export function OrbitBanner() {
       <image href={source} width="1600" height="750" />
       <AnimatedPrinter original={source} />
       <BannerLogo source={source} variant="printing" />
-      <BannerHighlights source={source} phrases={printingPhrases} />
       <g className="phulo-orbit-art" aria-hidden="true">
         <circle cx="908" cy="253" r="232" fill="#002b55" />
         <circle cx="908" cy="253" r="225" fill="#fff" stroke="#bceefa" strokeWidth="3" />

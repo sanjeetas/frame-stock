@@ -17,15 +17,6 @@ export const signagePhrases: BannerPhrase[] = [
   { label: "Printing", x: 165, y: 652, width: 205, height: 42 },
   { label: "Services", x: 410, y: 652, width: 204, height: 42 },
 ];
-export const printingPhrases: BannerPhrase[] = [
-  { label: "Best", x: 315, y: 527, width: 160, height: 60 },
-  { label: "Price", x: 116, y: 599, width: 139, height: 44 },
-  { label: "Quality", x: 257, y: 599, width: 184, height: 44 },
-  { label: "Designing", x: 442, y: 599, width: 234, height: 44 },
-  { label: "Printing", x: 179, y: 649, width: 198, height: 43 },
-  { label: "Services", x: 416, y: 649, width: 197, height: 43 },
-];
-
 // Crop the real printed lettering into independent SVG layers rather than
 // replacing the original typography. Flat navy backing prevents ghost copies
 // of the original words when the highlighted layer scales or lifts.
