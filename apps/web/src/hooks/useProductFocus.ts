@@ -37,7 +37,7 @@ export function useProductFocus(contentKey: string) {
       }
       // Small hysteresis avoids alternating rows at an exact centre boundary.
       if (active && activeScore < best + 18) nearest = active;
-      select(keyboard || hovered || nearest);
+      select(hovered || keyboard || nearest);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     const observer = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
@@ -50,6 +50,10 @@ export function useProductFocus(contentKey: string) {
       else if (event.type === "pointerdown") { preferredX = event.clientX; pointer = null; }
       schedule();
     };
+    const focusIn = () => {
+      if (document.activeElement?.matches(":focus-visible")) pointer = null;
+      schedule();
+    };
     const leave = () => { pointer = null; schedule(); };
     const resize = () => { preferredX = window.innerWidth / 2; pointer = null; schedule(); };
     window.addEventListener("scroll", schedule, { passive: true });
@@ -60,7 +64,7 @@ export function useProductFocus(contentKey: string) {
     collection.addEventListener("pointerover", trackPointer, { passive: true });
     collection.addEventListener("pointerdown", trackPointer, { passive: true });
     collection.addEventListener("pointerleave", leave);
-    collection.addEventListener("focusin", schedule);
+    collection.addEventListener("focusin", focusIn);
     collection.addEventListener("focusout", schedule);
     schedule();
     return () => {
@@ -68,7 +72,7 @@ export function useProductFocus(contentKey: string) {
       window.removeEventListener("scroll", schedule); window.removeEventListener("resize", resize); window.removeEventListener("blur", leave);
       document.removeEventListener("visibilitychange", schedule);
       collection.removeEventListener("pointermove", trackPointer); collection.removeEventListener("pointerover", trackPointer); collection.removeEventListener("pointerdown", trackPointer); collection.removeEventListener("pointerleave", leave);
-      collection.removeEventListener("focusin", schedule); collection.removeEventListener("focusout", schedule);
+      collection.removeEventListener("focusin", focusIn); collection.removeEventListener("focusout", schedule);
     };
   }, [contentKey]);
   return root;
