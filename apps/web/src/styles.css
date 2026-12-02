@@ -1215,3 +1215,9 @@
   .banner-phrase-light { display: none; }
   .phulo-slider-slide[data-position] { transform: none; }
 }
+
+/* Only the signage banner's right-hand photos travel like a continuous train. */
+.signage-photo-track { animation: phulo-photo-train 16s linear infinite; }
+.signage-train-photo { overflow: hidden; }
+@keyframes phulo-photo-train { from { transform: translateX(0); } to { transform: translateX(-750px); } }
+@media (prefers-reduced-motion: reduce) { .signage-photo-train { display: none; } }
