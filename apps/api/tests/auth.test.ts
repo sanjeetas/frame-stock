@@ -1574,7 +1574,7 @@ test("AI jobs enforce authentication, ownership, idempotency and daily allowance
     assert.ok((await agent.get("/api/ai-design/chats").expect(200)).body.data.some((row: any) => row.chatId === body.chatId));
     rejectProvider = true;
     const second = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, requestId: randomUUID(), sourceImageId: done.resultImageId }).expect(202)).body.data;
-    const failed = await complete(second.id); assert.equal(failed.status, "failed"); assert.doesNotMatch(failed.message, /private-key-should-not-leak/); assert.equal(calls, 2);
+    const failed = await complete(second.id); assert.equal(failed.status, "failed"); assert.equal(failed.errorCode, "AI_PROVIDER_AUTH"); assert.doesNotMatch(failed.message, /private-key-should-not-leak/); assert.equal(calls, 2);
     const third = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, requestId: randomUUID(), sourceImageId: image }).expect(202)).body.data;
     const limited = await complete(third.id); assert.equal(limited.status, "failed"); assert.match(limited.message, /allowance/); assert.equal(calls, 2);
     const stale = await AiDesignJob.create({ owner: aliceId, chatId: randomUUID(), requestId: randomUUID(), prompt: "Interrupted", createdAt: new Date(Date.now() - 360000) });

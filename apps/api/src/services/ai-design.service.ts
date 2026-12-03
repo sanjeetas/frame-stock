@@ -21,7 +21,7 @@ async function claimAllowance(id: string, limit: number) {
 }
 export function createAiDesignService(config: Config, transport: typeof fetch = fetch) {
   async function work(id: string) {
-    const token = randomUUID(); let locked = false; let resultImageId: string | undefined; let failure = "";
+    const token = randomUUID(); let locked = false; let resultImageId: string | undefined; let failure = ""; let failureCode = "";
     const job = await AiDesignJob.findById(id); if (!job) return;
     try {
       try { await AiDesignLedger.updateOne({ _id: "provider-lock" }, { $setOnInsert: { until: new Date(0), count: 0 } }, { upsert: true }); }
@@ -46,9 +46,9 @@ export function createAiDesignService(config: Config, transport: typeof fetch = 
       await AiDesignJob.updateOne({ _id: id, status: "pending" }, { $set: { status: "running" } });
       const png = await generateAiImage(config, job.prompt, source, transport);
       resultImageId = (await uploadDesignImage(String(job.owner), png, config)).id;
-    } catch (error) { failure = error instanceof AppError ? error.message : "The AI request could not finish. It has not been retried automatically. Check your chat before trying again."; }
+    } catch (error) { failureCode = error instanceof AppError ? error.code : "AI_REQUEST_FAILED"; failure = error instanceof AppError ? error.message : "The AI request could not finish. It has not been retried automatically. Check your chat before trying again."; if (failureCode.startsWith("AI_PROVIDER_")) console.warn("AI_IMAGE_PROVIDER_FAILURE", JSON.stringify({ code: failureCode })); }
     finally { if (locked) await AiDesignLedger.updateOne({ _id: "provider-lock", token }, { $set: { until: new Date(0) }, $unset: { token: 1 } }).catch(() => undefined); }
-    await AiDesignJob.updateOne({ _id: id, status: { $in: ["pending", "running"] } }, { $set: resultImageId ? { status: "succeeded", resultImageId, message: "Your AI design is ready. Check text and details before printing." } : { status: "failed", message: failure || "AI returned no image." } });
+    await AiDesignJob.updateOne({ _id: id, status: { $in: ["pending", "running"] } }, { $set: resultImageId ? { status: "succeeded", resultImageId, message: "Your AI design is ready. Check text and details before printing." } : { status: "failed", errorCode: failureCode || "AI_OUTPUT_INVALID", message: failure || "AI returned no image." } });
   }
   return {
     async start(owner: string, body: AiRequest) {

@@ -8,6 +8,7 @@ const job = new Schema({
   resultImageId: { type: Schema.Types.ObjectId, ref: "DesignImage" },
   status: { type: String, enum: ["pending", "running", "succeeded", "failed"], default: "pending" },
   message: { type: String, default: "" },
+  errorCode: { type: String, default: "" },
 }, { timestamps: true });
 job.index({ owner: 1, requestId: 1 }, { unique: true });
 job.index({ owner: 1, chatId: 1, createdAt: 1 });
@@ -19,5 +20,5 @@ export function aiJobDto(row: any) {
   return { id: String(row._id), chatId: row.chatId, requestId: row.requestId, prompt: row.prompt, status: row.status,
     sourceImageId: row.sourceImageId ? String(row.sourceImageId) : undefined,
     resultImageId: row.resultImageId ? String(row.resultImageId) : undefined,
-    message: row.message, createdAt: row.createdAt };
+    message: row.message, errorCode: row.errorCode || "", createdAt: row.createdAt };
 }

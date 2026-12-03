@@ -1,3 +1,4 @@
+import { imageProviderError } from "./ai-provider-errors.js";
 import sharp from "sharp";
 import type { Config } from "../config/env.js";
 import { AppError } from "../lib.js";
@@ -19,10 +20,7 @@ export async function generateAiImage(config: Config, prompt: string, source?: B
   let response: Response;
   try { response = await transport(`https://api.openai.com/v1/images/${source ? "edits" : "generations"}`, { method: "POST", headers, body, signal: AbortSignal.timeout(150000), redirect: "error" }); }
   catch { throw new AppError(502, "AI_PROVIDER_UNAVAILABLE", "AI did not return a result. The request is not retried automatically. Check your chat before trying again."); }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new AppError(502, "AI_PROVIDER_REJECTED", response.status === 401 || response.status === 403 ? "The site's AI connection needs attention. Contact PHULO." : response.status === 429 ? "The AI provider allowance is unavailable. Contact PHULO or try later." : "AI could not complete this request. Try a different design instruction.");
-  }
+  if (!response.ok) throw await imageProviderError(response);
   if (!response.body) throw new AppError(502, "AI_OUTPUT_INVALID", "AI returned no image.");
   const reader = response.body.getReader(); const chunks: Uint8Array[] = []; let bytes = 0;
   for (;;) {

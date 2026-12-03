@@ -22,3 +22,11 @@ MongoDB stores job status, request IDs, quotas and a global provider lease. Dupl
 Tests use a fake provider to verify request format, private uploads, ownership, idempotency, quotas and error handling without paid calls. A real provider smoke test requires the owner's API configuration.
 
 Official API guide: https://developers.openai.com/api/docs/guides/image-generation
+
+## Credit and rate-limit troubleshooting
+
+HTTP 429 is classified using bounded, allowlisted OpenAI error identifiers: credit/billing quota, rate limits, or unknown quota/rate-limit rejection. Raw provider messages, prompts, credentials and response bodies are never exposed in chat or diagnostic logs. Failed job records preserve a safe application error code and their original timestamp. Refreshing a failed chat does not regenerate an image; a new request must be explicitly sent.
+
+When the enabled service starts, one read-only model metadata request checks the configured model and key without generating an image. `AI_CONNECTION_CHECK` logs contain only metadata status, the configured model, an allowlisted error code and, when available, the final six characters of the connected organization/project IDs. This does not verify credit balance or image billing access. `AI_IMAGE_PROVIDER_FAILURE` logs contain only the safe application code.
+
+After purchasing credits, confirm the funded API organization/project is the one connected to the website key. Credits in another organization do not fund this key. Check image-model limits as well; credits do not eliminate rate limits. Do not purchase more credits solely because a historical failed chat still shows an error.

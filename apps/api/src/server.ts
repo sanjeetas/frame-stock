@@ -1,3 +1,4 @@
+import { checkAiConnection } from "./services/ai-connection-check.js";
 import { AiDesignJob, AiDesignLedger } from "./models/ai-design.model.js";
 import { startupFailure } from "./config/startup-error.js";
 import { seedImageLibrary } from "./services/library-seed.service.js";
@@ -34,6 +35,7 @@ async function start() {
   const server = app.listen(config.PORT, () =>
     console.log(`PHULO API listening on port ${config.PORT}`),
   );
+  void checkAiConnection(config).then(result => console.info("AI_CONNECTION_CHECK", JSON.stringify(result))).catch(() => undefined);
   const stop = () =>
     server.close(() => {
       void mongoose.disconnect().then(() => process.exit(0));
