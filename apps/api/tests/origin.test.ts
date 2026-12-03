@@ -46,3 +46,23 @@ test("local origin aliases still require valid CSRF cookie and token", async () 
   await agent.post("/api/protected").set("Origin", "https://evil.invalid")
     .set("X-CSRF-Token", response.body.data.csrfToken).expect(403);
 });
+
+
+test("custom domain and explicit secondary origin work without allowing other hosts or ports", async () => {
+  const migrated = parseConfig({ ...config, NODE_ENV: "test", FRONTEND_ORIGIN: "https://design.phulo.in", FRONTEND_ORIGIN_SECONDARY: "https://phulo-mern-b4n2.onrender.com/" });
+  const production = { ...migrated, NODE_ENV: "production" as const };
+  for (const origin of [migrated.FRONTEND_ORIGIN, migrated.FRONTEND_ORIGIN_SECONDARY!]) assert.equal(isAllowedOrigin(origin, production), true);
+  for (const origin of ["https://phulo.in", "https://other.phulo.in", "https://design.phulo.in.evil.invalid", "https://design.phulo.in:444", "http://design.phulo.in", "http://localhost:5173", undefined, "null"]) assert.equal(isAllowedOrigin(origin, production), false);
+  const app = express(), protection = csrf(migrated);
+  app.use(cookieParser()); app.get("/api/csrf", protection.issue);
+  app.post("/api/protected", protection.protect, (_req, res) => res.sendStatus(204)); app.use(errorHandler);
+  const agent = request.agent(app), token = (await agent.get("/api/csrf").expect(200)).body.data.csrfToken;
+  for (const origin of [migrated.FRONTEND_ORIGIN, migrated.FRONTEND_ORIGIN_SECONDARY!]) {
+    await agent.post("/api/protected").set("Origin", origin).set("X-CSRF-Token", token).expect(204);
+    await agent.post("/api/protected").set("Origin", origin).expect(403);
+  }
+  await agent.post("/api/protected").set("Origin", "https://other.phulo.in").set("X-CSRF-Token", token).expect(403);
+  assert.throws(() => parseConfig({ ...production, FRONTEND_ORIGIN_SECONDARY: "http://design.phulo.in" }), /HTTPS/);
+  assert.throws(() => parseConfig({ ...production, FRONTEND_ORIGIN_SECONDARY: "https://user:password@design.phulo.in" }), /credentials/);
+  assert.equal(parseConfig({ ...production, FRONTEND_ORIGIN_SECONDARY: "" }).FRONTEND_ORIGIN_SECONDARY, undefined);
+});

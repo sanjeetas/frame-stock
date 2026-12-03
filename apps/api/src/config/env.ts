@@ -14,6 +14,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   MONGODB_URI: z.string().min(1),
   FRONTEND_ORIGIN: z.url().default("http://localhost:5173"),
+  FRONTEND_ORIGIN_SECONDARY: z.preprocess(value => value === "" ? undefined : value, z.url().optional()),
   ACCESS_TOKEN_SECRET: z.string().min(32),
   CSRF_SECRET: z.string().min(32),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce
@@ -45,6 +46,14 @@ export function parseConfig(
   if (env.NODE_ENV === "production" && frontend.protocol !== "https:")
     throw new Error("Production frontend must use HTTPS");
   env.FRONTEND_ORIGIN = frontend.origin;
+  if (env.FRONTEND_ORIGIN_SECONDARY) {
+    const secondary = new URL(env.FRONTEND_ORIGIN_SECONDARY);
+    if (!["http:", "https:"].includes(secondary.protocol) || secondary.username || secondary.password)
+      throw new Error("Secondary frontend origin must be an HTTP or HTTPS origin without credentials");
+    if (env.NODE_ENV === "production" && secondary.protocol !== "https:")
+      throw new Error("Production secondary frontend must use HTTPS");
+    env.FRONTEND_ORIGIN_SECONDARY = secondary.origin;
+  }
   if (env.COOKIE_SAME_SITE === "none" && env.NODE_ENV !== "production")
     throw new Error("SameSite=None requires production HTTPS cookies");
   if (env.ACCESS_TOKEN_SECRET === env.CSRF_SECRET)
