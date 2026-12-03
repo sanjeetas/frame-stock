@@ -1575,10 +1575,13 @@ test("AI jobs enforce authentication, ownership, idempotency and daily allowance
     rejectProvider = true;
     const second = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, requestId: randomUUID(), sourceImageId: done.resultImageId }).expect(202)).body.data;
     const failed = await complete(second.id); assert.equal(failed.status, "failed"); assert.equal(failed.errorCode, "AI_PROVIDER_AUTH"); assert.doesNotMatch(failed.message, /private-key-should-not-leak/); assert.equal(calls, 2);
+    rejectProvider = false;
     const third = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, requestId: randomUUID(), sourceImageId: image }).expect(202)).body.data;
-    const limited = await complete(third.id); assert.equal(limited.status, "failed"); assert.match(limited.message, /allowance/); assert.equal(calls, 2);
+    const recoveredSuccess = await complete(third.id); assert.equal(recoveredSuccess.status, "succeeded"); assert.equal(calls, 3);
+    const fourth = (await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, requestId: randomUUID(), sourceImageId: image }).expect(202)).body.data;
+    const limited = await complete(fourth.id); assert.equal(limited.status, "failed"); assert.match(limited.message, /allowance/); assert.equal(calls, 3);
     const stale = await AiDesignJob.create({ owner: aliceId, chatId: randomUUID(), requestId: randomUUID(), prompt: "Interrupted", createdAt: new Date(Date.now() - 360000) });
-    const recovered = (await agent.get(`/api/ai-design/jobs/${stale._id}`).expect(200)).body.data; assert.equal(recovered.status, "failed"); assert.equal(calls, 2);
+    const recovered = (await agent.get(`/api/ai-design/jobs/${stale._id}`).expect(200)).body.data; assert.equal(recovered.status, "failed"); assert.equal(calls, 3);
     const disabledApp = await createApp(config), disabledAgent = request.agent(disabledApp), disabledToken = await csrf(disabledAgent);
     await login(disabledAgent, "alice@example.test", disabledToken);
     await mutation(disabledAgent, "post", "/api/ai-design/jobs", disabledToken).send(body).expect(503);
@@ -1677,4 +1680,21 @@ test("Razorpay checkout uses approved server amount, reuses provider orders and 
     await mutation(owner, "post", `/api/orders/${order.id}/checkout`, token).send({ amount: 1 }).expect(400);
     await request(wiredApp).post(`/api/orders/${order.id}/checkout`).send({}).expect(401);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("rejected AI allowance recovery is atomic, repeatable and leaves uncertain outcomes reserved", async () => {
+  const { randomUUID } = await import("node:crypto");
+  const { AiDesignJob, AiDesignLedger } = await import("../src/models/ai-design.model.js");
+  const { recoverRejectedAiAllowances } = await import("../src/services/ai-allowance-recovery.js");
+  const owner = new mongoose.Types.ObjectId(), date = new Date().toISOString().slice(0, 10);
+  const ledger = `user:${owner}:${date}`;
+  await AiDesignLedger.create({ _id: ledger, count: 3 });
+  for (const [errorCode, message] of [["AI_PROVIDER_CREDITS", "Credits unavailable"], ["", "The AI provider allowance is unavailable. Contact PHULO or try later."], ["AI_PROVIDER_UNAVAILABLE", "Timed out"]]) {
+    await AiDesignJob.create({ owner, chatId: randomUUID(), requestId: randomUUID(), prompt: "Recovery test", status: "failed", errorCode, message });
+  }
+  await Promise.all([recoverRejectedAiAllowances(), recoverRejectedAiAllowances()]);
+  assert.equal((await AiDesignLedger.findById(ledger))!.count, 1);
+  await recoverRejectedAiAllowances();
+  assert.equal((await AiDesignLedger.findById(ledger))!.count, 1);
 });

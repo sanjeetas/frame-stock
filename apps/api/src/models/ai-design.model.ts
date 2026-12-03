@@ -13,7 +13,7 @@ const job = new Schema({
 job.index({ owner: 1, requestId: 1 }, { unique: true });
 job.index({ owner: 1, chatId: 1, createdAt: 1 });
 export const AiDesignJob = model("AiDesignJob", job);
-const ledger = new Schema({ _id: String, count: { type: Number, default: 0 }, until: Date, token: String, expiresAt: Date });
+const ledger = new Schema({ _id: String, count: { type: Number, default: 0 }, refundedJobs: { type: [String], default: [] }, until: Date, token: String, expiresAt: Date });
 ledger.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const AiDesignLedger = model("AiDesignLedger", ledger);
 export function aiJobDto(row: any) {

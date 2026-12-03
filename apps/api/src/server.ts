@@ -1,3 +1,4 @@
+import { recoverRejectedAiAllowances } from "./services/ai-allowance-recovery.js";
 import { checkAiConnection } from "./services/ai-connection-check.js";
 import { AiDesignJob, AiDesignLedger } from "./models/ai-design.model.js";
 import { startupFailure } from "./config/startup-error.js";
@@ -28,6 +29,7 @@ async function start() {
     Order.init(),
     Design.init(),
   ]);
+  await recoverRejectedAiAllowances();
   await bootstrapApplication(process.env);
   await seedRequestedGiftProducts();
   if (process.env.AUTO_SEED === "true") await seedImageLibrary(config);

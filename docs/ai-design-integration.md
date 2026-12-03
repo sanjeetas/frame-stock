@@ -30,3 +30,11 @@ HTTP 429 is classified using bounded, allowlisted OpenAI error identifiers: cred
 When the enabled service starts, one read-only model metadata request checks the configured model and key without generating an image. `AI_CONNECTION_CHECK` logs contain only metadata status, the configured model, an allowlisted error code and, when available, the final six characters of the connected organization/project IDs. This does not verify credit balance or image billing access. `AI_IMAGE_PROVIDER_FAILURE` logs contain only the safe application code.
 
 After purchasing credits, confirm the funded API organization/project is the one connected to the website key. Credits in another organization do not fund this key. Check image-model limits as well; credits do not eliminate rate limits. Do not purchase more credits solely because a historical failed chat still shows an error.
+
+Explicit billing, authentication, model-access and rate-limit rejections restore
+both daily reservations. Each ledger records the refunded job ID atomically with
+the decrement, so restarts and concurrent recovery cannot refund twice. Startup
+recovers these failures from the last three days, including the original exact
+429 message. Successful requests, timeouts and unusable results retain their
+reservations because provider work may have been billed. This restores site
+allowance only; it does not refund an OpenAI payment or automatically retry.
