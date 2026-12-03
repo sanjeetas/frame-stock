@@ -106,6 +106,7 @@ export interface CartItem {
   quantity: number;
   customization: {
     requirements: string;
+    printArtwork?: { imageId: string; material: string; size: string; printing: string; reviewed: true };
     options?: Record<string, string>;
     design?: DesignSettings;
   };

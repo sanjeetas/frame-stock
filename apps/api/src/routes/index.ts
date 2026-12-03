@@ -20,6 +20,7 @@ import {
   uploadDesignImage,
 } from "../services/design-image.service.js";
 import { DesignImage } from "../models/design-image.model.js";
+import { Order } from "../models/order.model.js";
 import { Product } from "../models/product.model.js";
 import { AppError } from "../lib.js";
 import { createOrder } from "../services/order.service.js";
@@ -348,6 +349,14 @@ export function resourceRoutes(auth: AuthService, config: Config) {
   r.patch("/admin/orders/:id/approve", protect, writeLimit, validate({ params: s.idParams, body: s.orderApproval }), orders.approve);
   r.get("/admin/orders-overview", orders.overview);
   r.get("/admin/orders", validate({ query: s.orderQuery }), orders.adminList);
+  r.get("/admin/orders/:id/artwork/:itemIndex", validate({ params: z.object({ id: s.id, itemIndex: z.coerce.number().int().min(0).max(29) }).strict() }), async (req, res) => {
+    const order = await Order.findById(req.validated.params.id);
+    const artwork = order?.items[req.validated.params.itemIndex]?.customization?.printArtwork;
+    if (!order || !artwork) throw new AppError(404, "NOT_FOUND", "Order artwork not found.");
+    const image = await ownedImage(artwork.imageId, String(order.owner));
+    res.type("image/png").set("Cache-Control", "private, no-store");
+    await pipeline(bucket("previews").openDownloadStream(image.gridfsId), res);
+  });
   r.patch(
     "/admin/orders/:id",
     protect,

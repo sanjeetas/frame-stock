@@ -147,6 +147,7 @@ export function Account({
                     >
                       <span>
                         {i.title} × {i.quantity}
+                        {i.customization.printArtwork && <span className="mt-2 block text-xs text-slate-500">Print request: {i.customization.printArtwork.material} · {i.customization.printArtwork.size} · {i.customization.printArtwork.printing}<a className="mt-1 block text-primary underline" href={`${apiBase}/design-images/${i.customization.printArtwork.imageId}`} target="_blank" rel="noreferrer">View attached design</a></span>}
                         {i.customization.options && (
                           <span className="mt-1 block text-xs text-slate-500">
                             {Object.entries(i.customization.options)

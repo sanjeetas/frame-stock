@@ -224,6 +224,7 @@ export const orderBody = z
             customization: z
               .object({
                 requirements: z.string().max(2000).default(""),
+                printArtwork: z.object({ imageId: id, material: z.string().trim().min(1).max(100), size: z.string().trim().min(1).max(100), printing: z.string().trim().min(1).max(100), reviewed: z.literal(true) }).strict().optional(),
                 options: productOptions.optional(),
                 design: settings.optional(),
               })

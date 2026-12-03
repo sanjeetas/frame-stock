@@ -1,4 +1,4 @@
-import { validateDesignImages } from "./design-image.service.js";
+import { ownedImage, validateDesignImages } from "./design-image.service.js";
 import type { z } from "zod";
 import type { orderBody, orderQuery } from "../schemas/index.js";
 import { Order, orderDto } from "../models/order.model.js";
@@ -9,8 +9,13 @@ export async function createOrder(
   owner: string,
   body: z.infer<typeof orderBody>,
 ) {
-  for (const item of body.items)
+  for (const item of body.items) {
     await validateDesignImages(item.customization?.design, owner);
+    if (item.customization?.printArtwork) {
+      await ownedImage(item.customization.printArtwork.imageId, owner);
+      if (!body.address.trim()) throw new AppError(400, "DELIVERY_ADDRESS_REQUIRED", "Enter a delivery address for your print order.");
+    }
+  }
   const products = await Product.find({
     _id: { $in: body.items.map((i) => i.productId) },
     published: true,
@@ -23,12 +28,14 @@ export async function createOrder(
         "UNAVAILABLE_PRODUCT",
         "A selected product is unavailable.",
       );
+    const printArtwork = i.customization?.printArtwork;
+    if (printArtwork && p.kind !== "product") throw new AppError(400, "PRINT_PRODUCT_REQUIRED", "Choose a physical printing product for this artwork.");
     const selected = i.customization?.options || {};
     const config = p.customisation;
     if (config) {
       if (
-        !i.customization?.design?.studio ||
-        i.customization.design.artworkApproved !== true
+        !printArtwork && (!i.customization?.design?.studio ||
+        i.customization.design.artworkApproved !== true)
       )
         throw new AppError(
           400,
@@ -51,10 +58,10 @@ export async function createOrder(
         );
       const designOptions = i.customization?.design?.productOptions;
       if (
-        !designOptions ||
+        !printArtwork && (!designOptions ||
         config.options.some(
           (option) => designOptions[option.key] !== selected[option.key],
-        )
+        ))
       )
         throw new AppError(
           400,
@@ -73,7 +80,7 @@ export async function createOrder(
       title: p.title,
       kind: p.kind,
       unit: p.unit,
-      unitPrice: (p.group === "Gifting Items" && p.pricingMode !== "fixed") || config?.quoteRequired ? null : p.price,
+      unitPrice: printArtwork ? null : (p.group === "Gifting Items" && p.pricingMode !== "fixed") || config?.quoteRequired ? null : p.price,
       quantity: i.quantity,
       customization: i.customization,
     };

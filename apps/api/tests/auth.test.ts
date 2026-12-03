@@ -1698,3 +1698,36 @@ test("rejected AI allowance recovery is atomic, repeatable and leaves uncertain 
   await recoverRejectedAiAllowances();
   assert.equal((await AiDesignLedger.findById(ledger))!.count, 1);
 });
+
+test("print requests attach owned artwork, require physical products and remain quoted until approval", async () => {
+  const sharp = (await import("sharp")).default;
+  const printApp = await createApp(config);
+  const shopper = request.agent(printApp), other = request.agent(printApp), manager = request.agent(printApp);
+  const token = await csrf(shopper), otherToken = await csrf(other), managerToken = await csrf(manager);
+  await login(shopper, "alice@example.test", token); await login(other, "bob@example.test", otherToken); await login(manager, "admin@example.test", managerToken);
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: "purple" } }).png().toBuffer();
+  const imageId = (await mutation(shopper, "post", "/api/design-images", token).set("Content-Type", "application/octet-stream").send(png).expect(201)).body.data.id;
+  const physical = await Product.create({ title: "Artwork print product", slug: "artwork-print-product", category: "Printing", group: "Printing Products", kind: "product", published: true, price: 99, customisation: { family: "Print", quoteRequired: false, options: [{ key: "finish", label: "Finish", values: ["Matte", "Gloss"] }], profile: { width: 600, height: 400, label: "Print", twoSided: false, mockup: false } } });
+  const digital = await Product.create({ title: "Digital only", slug: "artwork-digital-only", category: "Library", group: "Image Library", kind: "image", published: true, price: 99 });
+  const body = { name: "Alice", phone: "9876543210", address: "Print delivery address", notes: "Confirm colour before printing", items: [{ productId: physical.id, quantity: 5, customization: { requirements: "Print attached artwork", options: { finish: "Matte" }, printArtwork: { imageId, material: "Ask PHULO", size: "12 x 18 inches", printing: "Digital printing", reviewed: true } } }] };
+  await mutation(other, "post", "/api/orders", otherToken).send(body).expect(403);
+  await mutation(shopper, "post", "/api/orders", token).send({ ...body, address: " " }).expect(400);
+  await mutation(shopper, "post", "/api/orders", token).send({ ...body, items: [{ ...body.items[0], productId: digital.id }] }).expect(400);
+  await mutation(shopper, "post", "/api/orders", token).send({ ...body, items: [{ ...body.items[0], customization: { ...body.items[0]!.customization, options: { finish: "Invalid" } } }] }).expect(400);
+  await mutation(shopper, "post", "/api/orders", token).send({ ...body, items: [{ ...body.items[0], customization: { ...body.items[0]!.customization, printArtwork: { ...body.items[0]!.customization.printArtwork, reviewed: false } } }] }).expect(400);
+  const order = (await mutation(shopper, "post", "/api/orders", token).send(body).expect(201)).body.data;
+  assert.equal(order.status, "pending"); assert.equal(order.total, 0); assert.equal(order.needsQuote, true); assert.equal(order.approvedAt, null); assert.equal(order.codAvailable, false);
+  assert.equal(order.items[0].customization.printArtwork.imageId, imageId);
+  assert.equal(order.items[0].customization.printArtwork.size, "12 x 18 inches");
+  await mutation(shopper, "patch", `/api/orders/${order.id}/payment`, token).send({ method: "cod" }).expect(409);
+  await request(app).get(`/api/admin/orders/${order.id}/artwork/0`).expect(401);
+  await shopper.get(`/api/admin/orders/${order.id}/artwork/0`).expect(403);
+  await other.get(`/api/design-images/${imageId}`).expect(403);
+  await manager.get(`/api/admin/orders/${order.id}/artwork/0`).expect(200).expect("Content-Type", /image\/png/).expect("Cache-Control", "private, no-store");
+  await manager.get(`/api/admin/orders/${order.id}/artwork/1`).expect(404);
+  await manager.get(`/api/admin/orders/${order.id}/artwork/-1`).expect(400);
+  const approved = (await mutation(manager, "patch", `/api/admin/orders/${order.id}/approve`, managerToken).send({ finalTotal: 750 }).expect(200)).body.data;
+  assert.equal(approved.approvedTotal, 750); assert.equal(approved.codAvailable, true);
+  const cod = (await mutation(shopper, "patch", `/api/orders/${order.id}/payment`, token).send({ method: "cod" }).expect(200)).body.data;
+  assert.equal(cod.paymentMethod, "cod"); assert.equal(cod.paymentStatus, "unpaid");
+});

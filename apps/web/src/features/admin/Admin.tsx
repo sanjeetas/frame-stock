@@ -6,7 +6,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { useApiQuery } from "../../hooks/useApiQuery";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { api } from "../../lib/api";
-import { money } from "../../lib/utils";
+import { apiBase, money } from "../../lib/utils";
 import { Button } from "../../components/ui/button";
 import { Input, Textarea } from "../../components/ui/input";
 import {
@@ -430,6 +430,7 @@ export function Admin() {
                           .join(" · ")}{" "}
                         {i.customization.requirements}
                       </p>
+                      {i.customization.printArtwork && <div className="my-3 rounded-lg border p-3"><p className="font-semibold">Print artwork — review before production</p><p>{i.customization.printArtwork.material} · {i.customization.printArtwork.size} · {i.customization.printArtwork.printing}</p><a href={`${apiBase}/admin/orders/${o.id}/artwork/${index}`} target="_blank" rel="noreferrer" className="text-primary underline">Open order artwork</a><img src={`${apiBase}/admin/orders/${o.id}/artwork/${index}`} alt={`${i.title} — submitted print artwork`} loading="lazy" className="mt-2 max-h-48 max-w-full object-contain" /><p className="text-xs text-slate-500">Check image resolution, requested material, print method and size with the customer before approving the final price. This attachment is a print request, not a production-ready proof.</p></div>}
                       {i.customization.design && (
                         <pre className="mt-2 max-w-full overflow-x-auto rounded bg-slate-50 p-2 text-sm">
                           {JSON.stringify(i.customization.design, null, 2)}

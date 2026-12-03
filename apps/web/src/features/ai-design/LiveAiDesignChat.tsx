@@ -1,3 +1,4 @@
+import { PrintDesignDialog } from "./PrintDesignDialog";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Download, Plus, Send, Upload } from "lucide-react";
 import { api } from "../../lib/api";
@@ -12,6 +13,7 @@ export function LiveAiDesignChat({ status, accountId, onSignIn, onDemo }: { stat
   const [chats, setChats] = useState<Chat[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [input, setInput] = useState("");
+  const [printImageId, setPrintImageId] = useState<string>();
   const [sourceId, setSourceId] = useState<string>();
   const [attachment, setAttachment] = useState<UploadedDesign | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -94,6 +96,19 @@ export function LiveAiDesignChat({ status, accountId, onSignIn, onDemo }: { stat
     } catch (e) { setError((e as Error).message); }
     finally { setPosting(false); }
   }
+  async function printDesign() {
+    if (!ready || busy) return;
+    setPosting(true); setError("");
+    try {
+      let id = sourceId;
+      if (file) {
+        id = (await api<{ id: string }>("/design-images", { method: "POST", raw: file })).data.id;
+        setSourceId(id); setFile(null);
+      }
+      if (id) setPrintImageId(id);
+    } catch (e) { setError((e as Error).message); }
+    finally { setPosting(false); }
+  }
   async function download() {
     if (!sourceId) return;
     setError("");
@@ -112,7 +127,8 @@ export function LiveAiDesignChat({ status, accountId, onSignIn, onDemo }: { stat
     <div className="ai-live-grid"><section className="ai-live-conversation"><div className="ai-live-history"><label htmlFor="ai-live-history">Your chats</label><select id="ai-live-history" disabled={busy} value={chats.some(row => row.chatId === chatId) ? chatId : ""} onChange={e => { if (e.target.value) void openChat(e.target.value); }}><option value="">New design conversation</option>{chats.map(row => <option key={row.chatId} value={row.chatId}>{row.title}</option>)}</select><button disabled={busy} onClick={() => void openChat(chatId)}>Refresh chat</button></div>
       <div className="ai-live-messages" role="log" aria-live="polite">{!jobs.length && <p>Start with “Create a logo for Meera Cafe”, or upload your design and ask “Change the background to blue”.</p>}{jobs.map(row => <article key={row.id}><p className="ai-live-prompt">{row.prompt}</p>{row.createdAt && <small>{new Date(row.createdAt).toLocaleString()}</small>}<p>{row.status === "pending" || row.status === "running" ? "AI is working on this design. It can take a few minutes. Requests are not retried automatically." : row.message}</p>{row.status === "failed" && <p className="text-xs text-slate-500">This is a past failed attempt. Refresh chat only reloads its status; it does not send a new AI request or use new credits. After a billing change, send a new request below to test again. {row.errorCode && <span>Reference: {row.errorCode}.</span>}</p>}{row.resultImageId && <button disabled={busy} onClick={() => { setSourceId(row.resultImageId); setAttachment(null); setFile(null); }}><img src={imageUrl(row.resultImageId)} alt="Your private AI design result" /><span>Use this version for the next edit</span></button>}</article>)}</div>
       <form onSubmit={e => { e.preventDefault(); void send(); }}><label htmlFor="ai-live-prompt">Describe your design or edit</label><textarea id="ai-live-prompt" rows={3} maxLength={2000} value={input} onChange={e => setInput(e.target.value)} placeholder="Change this design’s background to blue…" disabled={busy} /><button type="submit" disabled={busy || uncertain || input.trim().length < 3}><Send size={17} /> {busy ? "AI request in progress…" : "Send to AI · uses allowance"}</button></form>
-    </section><section className="ai-live-preview"><input ref={upload} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" aria-label="Choose an image for AI editing" onChange={e => { const chosen = e.target.files?.[0]; e.target.value = ""; if (chosen) void choose(chosen); }} /><button className="ai-live-upload" disabled={busy} onClick={() => upload.current?.click()}><Upload size={17} /> Upload design</button><p>PNG, JPG, WebP · up to 8 MB. The source is stored privately when you send.</p><div>{attachment ? <img src={attachment.url} alt={`${attachment.name} — selected for AI editing`} /> : sourceId ? <img src={imageUrl(sourceId)} alt="Current private design for AI editing" /> : <span>Your design preview will appear here.</span>}</div>{attachment && <p>{attachment.name} · {attachment.width} × {attachment.height} px</p>}{sourceId && <button onClick={() => void download()}><Download size={17} /> Download design PNG</button>}</section></div>
+    </section><section className="ai-live-preview"><input ref={upload} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" aria-label="Choose an image for AI editing" onChange={e => { const chosen = e.target.files?.[0]; e.target.value = ""; if (chosen) void choose(chosen); }} /><button className="ai-live-upload" disabled={busy} onClick={() => upload.current?.click()}><Upload size={17} /> Upload design</button><p>PNG, JPG, WebP · up to 8 MB. The source is stored privately when you send.</p><div>{attachment ? <img src={attachment.url} alt={`${attachment.name} — selected for AI editing`} /> : sourceId ? <img src={imageUrl(sourceId)} alt="Current private design for AI editing" /> : <span>Your design preview will appear here.</span>}</div>{attachment && <p>{attachment.name} · {attachment.width} × {attachment.height} px</p>}{(sourceId || file) && <button className="ai-print-button" disabled={busy || uncertain} onClick={() => void printDesign()}>Print this design</button>}<p className="text-xs">Create or upload → choose printing details → submit order → PHULO approves the final price. Opening the print form uses no AI credits.</p>{sourceId && <button onClick={() => void download()}><Download size={17} /> Download design PNG</button>}</section></div>
+    {printImageId && <PrintDesignDialog key={printImageId} imageId={printImageId} onClose={() => setPrintImageId(undefined)} />}
     {error && <p role="alert" className="ai-live-error">{error}</p>}
   </section>;
 }
