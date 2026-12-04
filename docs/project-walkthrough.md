@@ -40,3 +40,13 @@ commits or screenshots. To verify a code change run `npm run check`, `npm test`
 and `npm run build`. Review the result before publishing and confirm the Render
 deploy says Live. Feature tests should use local data and fake AI responses;
 paid AI tests are separate and use the site's API balance.
+
+
+## AI inside the product editor
+
+`features/editor/EditorAiTools.tsx` is the AI sidebar. It sends an explicit job,
+polls its result, previews the image and asks the user to apply it.
+`editorAiArtwork.ts` applies that result to its original side/layer without
+changing text or accidentally replacing a later-selected photo.
+`StudioEditor.tsx` integrates this with existing positioning, Undo/Redo and the
+review screen. The normal product-to-order route stays the same.

@@ -3,6 +3,7 @@ const job = new Schema({
   owner: { type: Schema.Types.ObjectId, required: true, ref: "User" },
   chatId: { type: String, required: true },
   requestId: { type: String, required: true },
+  transparentBackground: { type: Boolean, default: false },
   prompt: { type: String, required: true, maxlength: 2000 },
   sourceImageId: { type: Schema.Types.ObjectId, ref: "DesignImage" },
   resultImageId: { type: Schema.Types.ObjectId, ref: "DesignImage" },

@@ -10,6 +10,7 @@ export { initialDesign } from "./designDefaults";
 const StudioEditor = lazy(() => import("./StudioEditor"));
 interface Props {
   startInEditor?: boolean;
+  initialTool?: "ai";
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initial?: DesignSettings;

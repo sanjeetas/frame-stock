@@ -101,7 +101,7 @@ export function Navigation({ categories, route, group, onBrowse }: Props) {
             {item}
           </button>
         ))}
-        <a href="#ai-design" onClick={() => setPanel(null)} aria-current={route === "ai-design" ? "page" : undefined}>AI Design Demo</a>
+        <a href="#ai-design" onClick={() => setPanel(null)} aria-current={route === "ai-design" ? "page" : undefined}>AI Studio</a>
         <a
           href="#contact"
           onClick={() => setPanel(null)}

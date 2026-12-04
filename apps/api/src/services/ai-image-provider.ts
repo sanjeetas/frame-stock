@@ -2,7 +2,7 @@ import { imageProviderError } from "./ai-provider-errors.js";
 import sharp from "sharp";
 import type { Config } from "../config/env.js";
 import { AppError } from "../lib.js";
-export async function generateAiImage(config: Config, prompt: string, source?: Buffer, transport: typeof fetch = fetch) {
+export async function generateAiImage(config: Config, prompt: string, source?: Buffer, transport: typeof fetch = fetch, options: { transparentBackground?: boolean } = {}) {
   let body: BodyInit;
   const headers: Record<string, string> = { Authorization: `Bearer ${config.OPENAI_API_KEY}` };
   const instruction = "Create or edit a design for a printing customer. Follow the requested change. For an uploaded design, preserve its identity, lettering and all elements not requested to change. Return one finished design image without extra captions or a website interface. Customer request: " + prompt;
@@ -12,10 +12,11 @@ export async function generateAiImage(config: Config, prompt: string, source?: B
     size = (meta.width || 1) > (meta.height || 1) ? "1536x1024" : (meta.height || 1) > (meta.width || 1) ? "1024x1536" : size;
     const form = new FormData(); form.set("model", config.OPENAI_IMAGE_MODEL); form.set("prompt", instruction);
     form.set("n", "1"); form.set("quality", "low"); form.set("size", size); form.set("output_format", "png");
+    if (options.transparentBackground) form.set("background", "transparent");
     form.set("image[]", new Blob([new Uint8Array(source)], { type: "image/png" }), "customer-design.png"); body = form;
   } else {
     headers["Content-Type"] = "application/json";
-    body = JSON.stringify({ model: config.OPENAI_IMAGE_MODEL, prompt: instruction, n: 1, quality: "low", size, output_format: "png" });
+    body = JSON.stringify({ model: config.OPENAI_IMAGE_MODEL, prompt: instruction, n: 1, quality: "low", size, output_format: "png", ...(options.transparentBackground ? { background: "transparent" } : {}) });
   }
   let response: Response;
   try { response = await transport(`https://api.openai.com/v1/images/${source ? "edits" : "generations"}`, { method: "POST", headers, body, signal: AbortSignal.timeout(150000), redirect: "error" }); }

@@ -9,7 +9,7 @@ import { DesignImage } from "../models/design-image.model.js";
 import { ownedImage, uploadDesignImage } from "./design-image.service.js";
 import { bucket, storageStatus } from "./blob.service.js";
 import { generateAiImage } from "./ai-image-provider.js";
-export interface AiRequest { accountId: string; chatId: string; requestId: string; prompt: string; sourceImageId?: string }
+export interface AiRequest { accountId: string; chatId: string; requestId: string; prompt: string; sourceImageId?: string; transparentBackground?: boolean }
 export function aiDesignStatus(config: Config) {
   return { enabled: config.AI_DESIGN_ENABLED && !!config.OPENAI_API_KEY?.trim(), dailyLimit: config.AI_DESIGN_DAILY_LIMIT, uploadLimitMB: 8 };
 }
@@ -46,7 +46,7 @@ export function createAiDesignService(config: Config, transport: typeof fetch = 
       catch (error) { await AiDesignLedger.updateOne({ _id: globalId }, { $inc: { count: -1 } }); throw error; }
       allowanceReserved = true;
       await AiDesignJob.updateOne({ _id: id, status: "pending" }, { $set: { status: "running" } });
-      const png = await generateAiImage(config, job.prompt, source, transport);
+      const png = await generateAiImage(config, job.prompt, source, transport, { transparentBackground: job.transparentBackground });
       resultImageId = (await uploadDesignImage(String(job.owner), png, config)).id;
     } catch (error) { failureCode = error instanceof AppError ? error.code : "AI_REQUEST_FAILED"; failure = error instanceof AppError ? error.message : "The AI request could not finish. It has not been retried automatically. Check your chat before trying again."; if (failureCode.startsWith("AI_PROVIDER_")) console.warn("AI_IMAGE_PROVIDER_FAILURE", JSON.stringify({ code: failureCode })); }
     finally {

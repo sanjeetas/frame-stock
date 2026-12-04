@@ -1,3 +1,4 @@
+import { productVariation, variationsForProduct } from "../editor/productVariationTemplates";
 import { ProductVariations } from "../editor/ProductVariations";
 import { useState, useRef, useMemo, type FormEvent } from "react";
 import {
@@ -40,6 +41,7 @@ export function ProductDialog({ product: p, onClose, onAdd, onSignIn }: Props) {
     }
     return initial;
   });
+  const [startWithAi, setStartWithAi] = useState(false);
   const [quantity, setQuantity] = useState("1");
   const [customCut, setCustomCut] = useState<CustomMagnetCut>("heart");
   const validQuantity = Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= 10000;
@@ -69,6 +71,7 @@ export function ProductDialog({ product: p, onClose, onAdd, onSignIn }: Props) {
     [p?.id, options, customCut],
   );
   function chooseProductVariation(settings: DesignSettings) {
+    setStartWithAi(false);
     setProofSide(
       settings.productOptions?.sides === "Back only" ? "back" : "front",
     );
@@ -77,6 +80,7 @@ export function ProductDialog({ product: p, onClose, onAdd, onSignIn }: Props) {
     setEditor(true);
   }
   function chooseMagnetVariation(id: string, year: number) {
+    setStartWithAi(false);
     if (!p || !startingDesign.studio) return;
     const configured = createProductSettings(p, options, design || startingDesign);
     const scene = { ...configured.studio!, ...(options.shape === "Custom shape" ? { shape: customCut } : {}) };
@@ -86,6 +90,14 @@ export function ProductDialog({ product: p, onClose, onAdd, onSignIn }: Props) {
     });
     setChoosingTemplate(false);
     setEditor(true);
+  }
+  function openAiEditor() {
+    if (!p?.customisation) return;
+    const configured = createProductSettings(p, options);
+    const variations = variationsForProduct(p);
+    const chosen = variations.find(item => item.id === "photo-message") || variations.find(item => item.id === "upload-design") || variations[0];
+    setDesign(isMagnet && configured.studio ? { ...configured, studio: applyMagnetLayout(configured.studio, "full-photo") } : productVariation(p, options, chosen!.id));
+    setStartWithAi(true); setChoosingTemplate(false); setEditor(true);
   }
   async function downloadPreview() {
     if (!p) return;
@@ -184,7 +196,7 @@ export function ProductDialog({ product: p, onClose, onAdd, onSignIn }: Props) {
         >
           {p && choosingTemplate ? (
             <>
-              <div className="flex items-center justify-between gap-3 border-b px-5 py-4 pr-14">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 pr-14">
                 <DialogTitle className="text-lg font-semibold">
                   {p.title} — choose a variation
                 </DialogTitle>
@@ -195,6 +207,7 @@ export function ProductDialog({ product: p, onClose, onAdd, onSignIn }: Props) {
                 >
                   Product details
                 </Button>
+                <Button onClick={openAiEditor}>Open editor with AI</Button>
               </div>
               <DialogDescription className="sr-only">
                 Choose a design sample to open its editable photo, logo and text
@@ -445,6 +458,7 @@ export function ProductDialog({ product: p, onClose, onAdd, onSignIn }: Props) {
       </Dialog>
       <DesignEditor
         startInEditor={!!p?.customisation}
+        initialTool={startWithAi ? "ai" : undefined}
         product={p || undefined}
         quantity={validQuantity ? Number(quantity) : undefined}
         open={editor}

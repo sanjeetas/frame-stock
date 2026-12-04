@@ -1544,6 +1544,7 @@ test("AI jobs enforce authentication, ownership, idempotency and daily allowance
     calls++;
     if (rejectProvider) return Response.json({ error: { message: "private-key-should-not-leak" } }, { status: 401 });
     assert.ok((options!.body as FormData).get("image[]"));
+    assert.equal((options!.body as FormData).get("background"), "transparent");
     await new Promise(resolve => setTimeout(resolve, 80));
     return Response.json({ data: [{ b64_json: png.toString("base64") }] });
   };
@@ -1552,7 +1553,7 @@ test("AI jobs enforce authentication, ownership, idempotency and daily allowance
     const agent = request.agent(aiApp); const other = request.agent(aiApp);
     const token = await csrf(agent); await login(agent, "alice@example.test", token);
     const otherToken = await csrf(other); await login(other, "bob@example.test", otherToken);
-    const body = { accountId: aliceId, chatId: randomUUID(), requestId: randomUUID(), prompt: "Make the uploaded design green" };
+    const body = { accountId: aliceId, chatId: randomUUID(), requestId: randomUUID(), prompt: "Make the uploaded design green", transparentBackground: true };
     await request(aiApp).post("/api/ai-design/jobs").send(body).expect(401);
     await agent.post("/api/ai-design/jobs").send(body).expect(403);
     await mutation(agent, "post", "/api/ai-design/jobs", token).send({ ...body, accountId: bobId }).expect(403);

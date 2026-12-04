@@ -1,3 +1,6 @@
+import { EditorAiTools } from "./EditorAiTools";
+import { applyEditorAiArtwork, type EditorAiTarget } from "./editorAiArtwork";
+import "./editorAiTools.css";
 import { ProductOptions } from "./ProductOptions";
 import { ProductVariations } from "./ProductVariations";
 import { productVariation, isProductPhotoSlot } from "./productVariationTemplates";
@@ -46,6 +49,7 @@ import {
   X,
   MoreHorizontal,
   Settings,
+  Sparkles,
   Folder,
   ChevronDown,
 } from "lucide-react";
@@ -86,6 +90,7 @@ import {
 
 interface Props {
   startInEditor?: boolean;
+  initialTool?: "ai";
   initial?: DesignSettings;
   existingId?: string;
   product?: Product;
@@ -99,6 +104,7 @@ type Tab =
   | "product"
   | "text"
   | "uploads"
+  | "ai"
   | "graphics"
   | "background"
   | "templates"
@@ -109,6 +115,7 @@ const tools: { tab: Tab; label: string; icon: typeof Type }[] = [
   { tab: "product", label: "Product", icon: Layers },
   { tab: "text", label: "Text", icon: Type },
   { tab: "uploads", label: "Uploads", icon: Upload },
+  { tab: "ai", label: "AI tools", icon: Sparkles },
   { tab: "graphics", label: "Graphics", icon: Shapes },
   { tab: "background", label: "Background", icon: Palette },
   { tab: "templates", label: "Templates", icon: LayoutTemplate },
@@ -189,6 +196,7 @@ function NumberField({
 }
 export default function StudioEditor({
   startInEditor,
+  initialTool,
   initial,
   existingId,
   product,
@@ -220,7 +228,7 @@ export default function StudioEditor({
   const sideRef = useRef(side);
   sideRef.current = side;
   const [tab, setTab] = useState<Tab>(
-      startInEditor
+      initialTool === "ai" ? "ai" : startInEditor
         ? "uploads"
         : card || document.surface === "magnet"
           ? "templates"
@@ -233,6 +241,7 @@ export default function StudioEditor({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [success, setSuccess] = useState("");
+  const [aiPending, setAiPending] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [view, setView] = useState<"product" | "artwork">("product");
   const [review, setReview] = useState(false),
@@ -952,6 +961,18 @@ export default function StudioEditor({
     (document.surface === "magnet" || !!product?.customisation);
   const selectedText = selected?.type === "text";
   const page = document.pages[side];
+  const privatePhotos = page.elements.filter(item => item.type === "image" && item.uploadId);
+  const aiPhoto = selected?.type === "image" ? selected : privatePhotos.length === 1 ? privatePhotos[0] : undefined;
+  const aiTarget: EditorAiTarget = { side, ...(aiPhoto?.uploadId ? { elementId: aiPhoto.id, sourceImageId: aiPhoto.uploadId } : {}) };
+  async function applyAiResult(imageId: string, target: EditorAiTarget) {
+    if (busy || loadingRef.current) throw Error("Wait for the canvas to finish loading before applying your result.");
+    commit();
+    const next = applyEditorAiArtwork(documentRef.current, target, imageId);
+    replace(next, true);
+    setSide(target.side);
+    ownUploads.reload();
+    setSuccess("AI image applied. Review your product preview, then continue to your order.");
+  }
   return (
     <div
       className="studio-shell"
@@ -1109,6 +1130,7 @@ export default function StudioEditor({
           variant="ghost"
           size="sm"
           onClick={() => setPreview((value) => !value)}
+          disabled={aiPending}
         >
           <Eye size={20} />
           {preview ? "Edit" : "Preview"}
@@ -1121,7 +1143,7 @@ export default function StudioEditor({
         <Button
           className="bg-cyan-400 text-slate-950 hover:bg-cyan-300"
           size="sm"
-          disabled={loading || busy || loadFailed}
+          disabled={loading || busy || loadFailed || aiPending}
           onClick={() => {
             if (onApply) setReview(true);
             else void save();
@@ -1129,6 +1151,7 @@ export default function StudioEditor({
         >
           {onApply ? "Next" : "Save"}
         </Button>
+        {aiPhoto?.uploadId && <ToolButton label="AI edit photo" onClick={() => setTab("ai")} disabled={loading || busy}><Sparkles size={21} /></ToolButton>}
         <ToolButton label="Close studio" onClick={onClose}>
           <X size={22} />
         </ToolButton>
@@ -1154,7 +1177,7 @@ export default function StudioEditor({
               ))}
             </nav>
             <aside className="studio-panel">
-              {initial?.baseProductId && !browsingVariations && (
+              {initial?.baseProductId && !browsingVariations && tab !== "ai" && (
                 <div className="mb-5 rounded-xl border bg-slate-50 p-3">
                   {document.mockupImage && !document.productColour && (
                     <img
@@ -1396,6 +1419,7 @@ export default function StudioEditor({
                   )}
                 </div>
               )}
+              <div hidden={tab !== "ai"}><EditorAiTools accountId={user?.id} target={aiTarget} canvasBusy={busy || loading || loadFailed} onSignIn={onSignIn} onUpload={() => { uploadTarget.current = aiPhoto?.id; fileInput.current?.click(); }} onUse={applyAiResult} onBusyChange={setAiPending} /></div>
               {tab === "uploads" && (
                 <div className="space-y-4">
                   <Button

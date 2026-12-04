@@ -277,7 +277,7 @@ export function App() {
                     Explore printing products
                     <ArrowUpRight size={20} />
                   </Button>
-                  <Button variant="outline" asChild className="mt-3"><a href="#ai-design">Try the design chat demo <ArrowUpRight size={18} /></a></Button>
+                  <Button variant="outline" asChild className="mt-3"><a href="#ai-design">Open AI Studio <ArrowUpRight size={18} /></a></Button>
                 </div>
                 <div
                   className="hero-products grid grid-cols-2 gap-3"

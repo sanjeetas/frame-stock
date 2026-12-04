@@ -78,3 +78,14 @@ test("missing model metadata can list safe image model names without generating 
   assert.equal(calls, 2); assert.deepEqual('availableImageModels' in result && result.availableImageModels, ['gpt-image-2']);
   assert.doesNotMatch(JSON.stringify(result), /private-provider-data|fake-server-key/);
 });
+
+test("transparent background edits use PNG and explicitly request provider transparency", async () => {
+  const png = await sharp({ create: { width: 16, height: 16, channels: 4, background: { r: 0, g: 0, b: 255, alpha: 0 } } }).png().toBuffer();
+  let calls = 0;
+  const result = await generateAiImage(config, "Remove the background", png, async (_url, init) => {
+    calls++; const form = init!.body as FormData;
+    assert.equal(form.get("background"), "transparent"); assert.equal(form.get("output_format"), "png"); assert.equal(form.get("n"), "1");
+    return Response.json({ data: [{ b64_json: png.toString("base64") }] });
+  }, { transparentBackground: true });
+  assert.equal(calls, 1); assert.equal((await sharp(result).metadata()).hasAlpha, true);
+});

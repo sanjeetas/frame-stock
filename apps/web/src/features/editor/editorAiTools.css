@@ -1,0 +1,20 @@
+.editor-ai-tools { display: grid; gap: 14px; color: #15364a; }
+.editor-ai-heading { border-radius: 14px; background: linear-gradient(125deg,#e6f9fc,#f4edff); padding: 14px; }
+.editor-ai-heading span { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.editor-ai-heading p,.editor-ai-tip,.editor-ai-cost,.editor-ai-result p { font-size: 12px; line-height: 1.6; }
+.editor-ai-heading p { margin-top: 7px; }
+.editor-ai-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; background: #f0f4f7; border-radius: 12px; }
+.editor-ai-mode button { padding: 9px 5px; font-size: 12px; border-radius: 9px; }
+.editor-ai-mode [aria-pressed=true] { background: white; box-shadow: 0 2px 7px #16344914; font-weight: 700; }
+.editor-ai-source { display: flex; align-items: center; gap: 10px; border: 1px solid #e0e8ed; border-radius: 12px; padding: 8px; font-size: 12px; }
+.editor-ai-source img { width: 62px; height: 62px; object-fit: contain; background: #f4f6f8; border-radius: 8px; }
+.editor-ai-shortcuts { display: grid; gap: 8px; }
+.editor-ai-shortcuts button { display: flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid #cee1e8; border-radius: 10px; padding: 10px; font-size: 12px; }
+.editor-ai-label { font-size: 13px; font-weight: 700; }
+.editor-ai-check { display: flex; gap: 8px; font-size: 12px; align-items: center; }
+.editor-ai-cost { color: #5d6f7d; }
+.editor-ai-send { width: 100%; background: #0c3459; color: white; white-space: normal; min-height: 44px; }
+.editor-ai-error { border-radius: 10px; padding: 10px; font-size: 12px; line-height: 1.6; color: #8d2531; background: #fff2f3; }
+.editor-ai-result { display: grid; gap: 10px; padding: 12px; border: 1px solid #c8e6db; border-radius: 14px; font-size: 13px; }
+.editor-ai-result img { max-height: 220px; width: 100%; object-fit: contain; background: repeating-conic-gradient(#edf0f2 0 25%,white 0 50%) 50%/16px 16px; border-radius: 10px; }
+.editor-ai-tools button:disabled { opacity: .5; cursor: not-allowed; }

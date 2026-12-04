@@ -58,7 +58,7 @@ export function resourceRoutes(auth: AuthService, config: Config) {
     if (req.validated.query.accountId !== req.identity!.userId) throw new AppError(403, "FORBIDDEN", "Your account changed. Sign in again before sending this design.");
     ok(res, await uploadDesignImage(req.identity!.userId, req.body, config), 201);
   });
-  r.post("/ai-design/jobs", identity, protect, writeLimit, validate({ body: z.object({ chatId: z.uuid(), requestId: z.uuid(), prompt: z.string().trim().min(3).max(2000), accountId: z.string().regex(/^[a-f\d]{24}$/i), sourceImageId: z.string().regex(/^[a-f\d]{24}$/i).optional() }).strict() }), async (req, res) => ok(res, await aiDesign.start(req.identity!.userId, req.validated.body), 202));
+  r.post("/ai-design/jobs", identity, protect, writeLimit, validate({ body: z.object({ chatId: z.uuid(), requestId: z.uuid(), prompt: z.string().trim().min(3).max(2000), transparentBackground: z.boolean().optional(), accountId: z.string().regex(/^[a-f\d]{24}$/i), sourceImageId: z.string().regex(/^[a-f\d]{24}$/i).optional() }).strict() }), async (req, res) => ok(res, await aiDesign.start(req.identity!.userId, req.validated.body), 202));
   r.get("/library", validate({ query: s.productQuery }), async (req, res) => {
     req.validated.query.group = "Image Library";
     await catalog.list(req, res, () => {});

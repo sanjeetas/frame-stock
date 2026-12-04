@@ -42,3 +42,40 @@ An ambiguous order submission tells the customer to check My account before
 retrying. The form blocks repeat submission while pending or after success.
 Tests use local/fake data; do not generate paid images or create fake live orders
 for routine feature validation.
+
+## AI tools inside the product editor
+
+Customers can choose **Open editor with AI** from a customised product's template
+screen. It opens an existing photo/upload template directly in the editor's AI
+tools tab, without visiting the separate AI Studio page. Regular template choice
+is still available. In any editor, AI tools also appear in the left tool rail;
+a selected private image has an AI-edit shortcut in the header.
+
+**Edit photo** works on the selected uploaded image (or the only private photo on
+the current side). Remove background prepares a transparent-PNG request; Replace
+background prepares an edit prompt. Neither shortcut sends a paid request.
+**Generate preview · uses credits** is the explicit paid action. **Create image**
+works without an input photo. Existing server quotas, private image checks,
+idempotency, timeout handling and rejected-request allowance recovery apply.
+
+The result is shown before use. **Use in this design** replaces the original
+image layer, preserving its placement, crop, rotation and the other text/layers;
+newly generated images are inserted inside the original side's print area. If
+the original image was removed or replaced meanwhile, application is refused
+rather than overwriting an unrelated photo. Undo/Redo restore editor history.
+All photo processing happens on the site's OpenAI account; no key goes to the
+browser. PNG uploads and result storage retain alpha transparency.
+
+Preview/Next are disabled during a running request. Ambiguous submission/polling
+errors require a read-only status check, never an automatic paid retry. Results
+are also saved in the account's existing AI Studio history. Closing the editor
+can leave server work running, so customers should check saved requests before
+starting another job. Plain canvas colour, move/resize and template tools remain
+local and do not call OpenAI. AI Studio remains as a separate optional entry for
+saved chats and image-first workflows; navigation no longer labels it a demo.
+
+Public flow reference: VistaPrint's help describes selecting an uploaded image
+in its editor and using a contextual Remove Background action:
+https://www.vistaprint.com/customer-care/help-center/360059952452/
+OpenAI transparency reference:
+https://developers.openai.com/api/docs/guides/image-generation
