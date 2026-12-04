@@ -15,3 +15,19 @@ export function applyEditorAiArtwork(document: StudioDocument, target: EditorAiT
   }
   return next;
 }
+
+/** A geometric fit is local; it must never create an AI job. */
+export function fitEditorPhoto(document: StudioDocument, target: EditorAiTarget): StudioDocument {
+  const next = structuredClone(document);
+  const image = next.pages[target.side].elements.find(item => item.id === target.elementId && item.type === "image");
+  if (!image || image.uploadId !== target.sourceImageId) throw Error("Select your uploaded photo before fitting it.");
+  const area = next.printArea || { x: 0, y: 0, width: 1, height: 1 };
+  Object.assign(image, { left: (area.x + area.width / 2) * next.width, top: (area.y + area.height / 2) * next.height, width: area.width * next.width, height: area.height * next.height, scaleX: 1, scaleY: 1, angle: 0, crop: undefined });
+  return next;
+}
+export function editorImageInstruction(action: "custom" | "remove-object" | "change-text", details: string): string {
+  const request = details.trim().slice(0, 1800);
+  if (action === "remove-object") return `Remove only this described object or element from the image: ${request}. Reconstruct the area naturally and preserve everything else, including existing lettering.`;
+  if (action === "change-text") return `Edit the lettering in this image according to this instruction: ${request}. Preserve its layout, style and all unrelated image elements.`;
+  return request;
+}

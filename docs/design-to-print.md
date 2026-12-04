@@ -79,3 +79,20 @@ in its editor and using a contextual Remove Background action:
 https://www.vistaprint.com/customer-care/help-center/360059952452/
 OpenAI transparency reference:
 https://developers.openai.com/api/docs/guides/image-generation
+
+## Compact editor panel
+
+The mobile AI editor uses a bottom panel with the product canvas above it and a
+persistent edit box. Quick actions are Fit to print area, Remove background,
+Remove an object, Expand image and Change text. The Next button remains visible
+in the mobile header; Back to design tools restores the full manual tool rail.
+
+Fit is local geometry: it centres the complete photo inside the print area,
+clears its crop, and resets rotation/scaling without any AI request. Undo restores
+its former placement. Change text opens manual text tools when a native text
+layer is selected (or no private image is selected); text inside a raster photo
+uses an explicit AI edit instruction instead. Object removal requires the user
+to describe the object; selecting a shortcut never sends a paid request.
+Expansion asks the image model to extend the surroundings within its supported
+output canvas; it is not unlimited pixel enlargement or a print-resolution
+promise. All AI output must still be reviewed before applying and ordering.

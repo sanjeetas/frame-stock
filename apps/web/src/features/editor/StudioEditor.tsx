@@ -1,5 +1,5 @@
 import { EditorAiTools } from "./EditorAiTools";
-import { applyEditorAiArtwork, type EditorAiTarget } from "./editorAiArtwork";
+import { applyEditorAiArtwork, fitEditorPhoto, type EditorAiTarget } from "./editorAiArtwork";
 import "./editorAiTools.css";
 import { ProductOptions } from "./ProductOptions";
 import { ProductVariations } from "./ProductVariations";
@@ -977,6 +977,7 @@ export default function StudioEditor({
     <div
       className="studio-shell"
       data-studio
+      data-ai-panel={tab === "ai" && !preview ? "true" : "false"}
       onKeyDown={(event) => {
         const target = event.target as HTMLElement;
         if (review) {
@@ -1141,7 +1142,7 @@ export default function StudioEditor({
           </span>
         )}
         <Button
-          className="bg-cyan-400 text-slate-950 hover:bg-cyan-300"
+          className="studio-next bg-cyan-400 text-slate-950 hover:bg-cyan-300"
           size="sm"
           disabled={loading || busy || loadFailed || aiPending}
           onClick={() => {
@@ -1157,7 +1158,7 @@ export default function StudioEditor({
         </ToolButton>
       </header>
       <div
-        className={`studio-body ${browsingVariations ? "studio-variation-gallery" : ""}`}
+        className={`studio-body ${browsingVariations ? "studio-variation-gallery" : ""} ${tab === "ai" && !preview ? "studio-ai-active" : ""}`}
         inert={review}
       >
         {!preview && (
@@ -1176,7 +1177,7 @@ export default function StudioEditor({
                 </button>
               ))}
             </nav>
-            <aside className="studio-panel">
+            <aside className={`studio-panel ${tab === "ai" ? "studio-ai-panel" : ""}`}>
               {initial?.baseProductId && !browsingVariations && tab !== "ai" && (
                 <div className="mb-5 rounded-xl border bg-slate-50 p-3">
                   {document.mockupImage && !document.productColour && (
@@ -1243,7 +1244,7 @@ export default function StudioEditor({
                   </p>
                 </div>
               )}
-              {!browsingVariations && (
+              {!browsingVariations && tab !== "ai" && (
                 <h2 className="mb-5 text-xl font-bold">
                   {tools.find((tool) => tool.tab === tab)?.label}
                 </h2>
@@ -1419,7 +1420,7 @@ export default function StudioEditor({
                   )}
                 </div>
               )}
-              <div hidden={tab !== "ai"}><EditorAiTools accountId={user?.id} target={aiTarget} canvasBusy={busy || loading || loadFailed} onSignIn={onSignIn} onUpload={() => { uploadTarget.current = aiPhoto?.id; fileInput.current?.click(); }} onUse={applyAiResult} onBusyChange={setAiPending} /></div>
+              <div className="studio-ai-container" hidden={tab !== "ai"}><EditorAiTools accountId={user?.id} target={aiTarget} canvasBusy={busy || loading || loadFailed} onBack={() => setTab("uploads")} canEditText={!!selectedText} onText={() => setTab("text")} onFit={async () => { if (busy || loadingRef.current) throw Error("Wait for the canvas to load."); commit(); replace(fitEditorPhoto(documentRef.current, aiTarget), true); }} onSignIn={onSignIn} onUpload={() => { uploadTarget.current = aiPhoto?.id; fileInput.current?.click(); }} onUse={applyAiResult} onBusyChange={setAiPending} /></div>
               {tab === "uploads" && (
                 <div className="space-y-4">
                   <Button
