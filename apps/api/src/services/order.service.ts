@@ -30,12 +30,13 @@ export async function createOrder(
       );
     const printArtwork = i.customization?.printArtwork;
     if (printArtwork && p.kind !== "product") throw new AppError(400, "PRINT_PRODUCT_REQUIRED", "Choose a physical printing product for this artwork.");
+    if (printArtwork && p.customisation && i.customization?.design?.baseProductId !== i.productId) throw new AppError(400, "ARTWORK_PRODUCT_CHANGED", "Customise and approve the template for this selected product.");
     const selected = i.customization?.options || {};
     const config = p.customisation;
     if (config) {
       if (
-        !printArtwork && (!i.customization?.design?.studio ||
-        i.customization.design.artworkApproved !== true)
+        !i.customization?.design?.studio ||
+        i.customization.design.artworkApproved !== true
       )
         throw new AppError(
           400,
@@ -58,10 +59,10 @@ export async function createOrder(
         );
       const designOptions = i.customization?.design?.productOptions;
       if (
-        !printArtwork && (!designOptions ||
+        !designOptions ||
         config.options.some(
           (option) => designOptions[option.key] !== selected[option.key],
-        ))
+        )
       )
         throw new AppError(
           400,

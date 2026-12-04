@@ -1,3 +1,4 @@
+import { StudioPreview } from "../editor/StudioPreview";
 import { PaymentSetup } from "./PaymentSetup";
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
@@ -431,6 +432,7 @@ export function Admin() {
                         {i.customization.requirements}
                       </p>
                       {i.customization.printArtwork && <div className="my-3 rounded-lg border p-3"><p className="font-semibold">Print artwork — review before production</p><p>{i.customization.printArtwork.material} · {i.customization.printArtwork.size} · {i.customization.printArtwork.printing}</p><a href={`${apiBase}/admin/orders/${o.id}/artwork/${index}`} target="_blank" rel="noreferrer" className="text-primary underline">Open order artwork</a><img src={`${apiBase}/admin/orders/${o.id}/artwork/${index}`} alt={`${i.title} — submitted print artwork`} loading="lazy" className="mt-2 max-h-48 max-w-full object-contain" /><p className="text-xs text-slate-500">Check image resolution, requested material, print method and size with the customer before approving the final price. This attachment is a print request, not a production-ready proof.</p></div>}
+                      {i.customization.printArtwork && i.customization.design?.studio && <section className="my-3 max-w-lg"><p className="font-semibold">Approved customised product preview</p><StudioPreview settings={i.customization.design} side={i.customization.design.productOptions?.sides === "Back only" ? "back" : "front"} privateUploadBase={`${apiBase}/admin/orders/${o.id}/artwork/${index}`} />{i.customization.design.studio.twoSided && i.customization.design.productOptions?.sides !== "Back only" && <StudioPreview settings={i.customization.design} side="back" privateUploadBase={`${apiBase}/admin/orders/${o.id}/artwork/${index}`} />}</section>}
                       {i.customization.design && (
                         <pre className="mt-2 max-w-full overflow-x-auto rounded bg-slate-50 p-2 text-sm">
                           {JSON.stringify(i.customization.design, null, 2)}

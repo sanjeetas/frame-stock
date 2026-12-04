@@ -349,11 +349,15 @@ export function resourceRoutes(auth: AuthService, config: Config) {
   r.patch("/admin/orders/:id/approve", protect, writeLimit, validate({ params: s.idParams, body: s.orderApproval }), orders.approve);
   r.get("/admin/orders-overview", orders.overview);
   r.get("/admin/orders", validate({ query: s.orderQuery }), orders.adminList);
-  r.get("/admin/orders/:id/artwork/:itemIndex", validate({ params: z.object({ id: s.id, itemIndex: z.coerce.number().int().min(0).max(29) }).strict() }), async (req, res) => {
+  r.get("/admin/orders/:id/artwork/:itemIndex", validate({ params: z.object({ id: s.id, itemIndex: z.coerce.number().int().min(0).max(29) }).strict(), query: z.object({ imageId: s.id.optional() }).strict() }), async (req, res) => {
     const order = await Order.findById(req.validated.params.id);
     const artwork = order?.items[req.validated.params.itemIndex]?.customization?.printArtwork;
     if (!order || !artwork) throw new AppError(404, "NOT_FOUND", "Order artwork not found.");
-    const image = await ownedImage(artwork.imageId, String(order.owner));
+    const imageId = req.validated.query.imageId || artwork.imageId;
+    const studio = order.items[req.validated.params.itemIndex]?.customization?.design?.studio;
+    const allowed = new Set([artwork.imageId, ...[...(studio?.pages?.front?.elements || []), ...(studio?.pages?.back?.elements || [])].map((item: { uploadId?: string }) => item.uploadId).filter(Boolean)]);
+    if (!allowed.has(imageId)) throw new AppError(404, "NOT_FOUND", "This image is not attached to this order item.");
+    const image = await ownedImage(imageId, String(order.owner));
     res.type("image/png").set("Cache-Control", "private, no-store");
     await pipeline(bucket("previews").openDownloadStream(image.gridfsId), res);
   });

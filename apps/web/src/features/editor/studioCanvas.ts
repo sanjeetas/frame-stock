@@ -29,6 +29,7 @@ async function imageElement(
   productId?: string,
   uploadId?: string,
   mockupImage?: string,
+  privateUploadBase?: string,
 ) {
   const key = mockupImage
     ? `mockup:${mockupImage}`
@@ -38,7 +39,7 @@ async function imageElement(
   const load = async () => {
     if (uploadId) await api("/auth/me");
     const response = await fetch(
-      mockupImage
+      uploadId && privateUploadBase ? `${privateUploadBase}?imageId=${encodeURIComponent(uploadId)}` : mockupImage
         ? asset(mockupImage)
         : apiBase +
             (uploadId
@@ -104,6 +105,7 @@ export function createStudioImage(
 export async function buildStudioObject(
   element: StudioElement,
   canvas: StaticCanvas,
+  privateUploadBase?: string,
 ): Promise<StudioObject> {
   const options = {
     left: element.left,
@@ -152,7 +154,7 @@ export async function buildStudioObject(
       hiddenTextareaContainer: canvas.getElement().parentElement,
     });
   else if (element.type === "image") {
-    const image = await imageElement(element.productId, element.uploadId);
+    const image = await imageElement(element.productId, element.uploadId, undefined, privateUploadBase);
     object = createStudioImage(image, element, options);
   } else if (element.type === "circle")
     object = new Circle({ ...options, radius: element.width / 2 });
@@ -222,6 +224,7 @@ export async function renderStudioPage(
   baseProductId?: string,
   watermark = false,
   view: "product" | "artwork" = "product",
+  privateUploadBase?: string,
 ) {
   const page = document.pages[side];
   let background: FabricImage | undefined;
@@ -273,7 +276,7 @@ export async function renderStudioPage(
     }
   }
   const objects = await Promise.all(
-    page.elements.map((element) => buildStudioObject(element, canvas)),
+    page.elements.map((element) => buildStudioObject(element, canvas, privateUploadBase)),
   );
   // Do not discard the previous artwork until every referenced image is ready.
   canvas.clear();
@@ -359,10 +362,11 @@ export async function studioPreview(
   side: StudioSide,
   baseProductId?: string,
   view: "product" | "artwork" = "product",
+  privateUploadBase?: string,
 ) {
   const canvas = new StaticCanvas(getEnv().document.createElement("canvas"));
   try {
-    await renderStudioPage(canvas, document, side, baseProductId, true, view);
+    await renderStudioPage(canvas, document, side, baseProductId, true, view, privateUploadBase);
     return canvas.toDataURL({ format: "png", multiplier: 2 });
   } finally {
     await canvas.dispose();

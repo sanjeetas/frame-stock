@@ -3,9 +3,11 @@ import type { DesignSettings } from "../../types";
 export function StudioPreview({
   settings,
   side = "front",
+  privateUploadBase,
 }: {
   settings: DesignSettings;
   side?: "front" | "back";
+  privateUploadBase?: string;
 }) {
   const [url, setUrl] = useState(""),
     [error, setError] = useState("");
@@ -19,6 +21,8 @@ export function StudioPreview({
         settings.studio!,
         side,
         settings.baseProductId,
+        "product",
+        privateUploadBase,
       );
       if (active) setUrl(url);
     })().catch((error) => {
@@ -27,7 +31,7 @@ export function StudioPreview({
     return () => {
       active = false;
     };
-  }, [settings.studio, settings.baseProductId, side]);
+  }, [settings.studio, settings.baseProductId, side, privateUploadBase]);
   return error ? (
     <p role="alert" className="p-6 text-red-700">
       {error}
