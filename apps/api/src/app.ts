@@ -1,3 +1,5 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { tagManagerNonce, webFrontend } from "./web/tag-manager.js";
 import { createPaymentService } from "./services/payment.service.js";
 import { isAllowedOrigin } from "./config/origin.js";
 import { pipeline } from "node:stream/promises";
@@ -21,11 +23,14 @@ export async function createApp(config: Config) {
     auth = await createAuthService(config);
   app.disable("x-powered-by");
   app.set("trust proxy", config.TRUST_PROXY_HOPS);
+  app.use(tagManagerNonce(config.GTM_CONTAINER_ID));
+  const gtmHosts = config.GTM_CONTAINER_ID ? ["https://www.googletagmanager.com"] : [];
+  const analyticsHosts = config.GTM_CONTAINER_ID ? ["https://*.google-analytics.com", "https://*.analytics.google.com"] : [];
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "same-site" },
       contentSecurityPolicy: {
-        directives: { imgSrc: ["'self'", "data:", "blob:", "https:"], scriptSrc: ["'self'", "https://checkout.razorpay.com"], frameSrc: ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"], connectSrc: ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"] },
+        directives: { imgSrc: ["'self'", "data:", "blob:", "https:"], scriptSrc: ["'self'", "https://checkout.razorpay.com", ...gtmHosts, ...(config.GTM_CONTAINER_ID ? ["https://tagmanager.google.com"] : []), ...(config.GTM_CONTAINER_ID ? [(_req: IncomingMessage, res: ServerResponse) => `'nonce-${(res as express.Response).locals.gtmNonce}'`] : [])], frameSrc: ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com", ...gtmHosts], connectSrc: ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com", ...gtmHosts, ...analyticsHosts] },
       },
     }),
   );
@@ -91,7 +96,7 @@ export async function createApp(config: Config) {
   );
   const dist = fileURLToPath(new URL("../../web/dist", import.meta.url));
   if (existsSync(dist)) {
-    app.use(express.static(dist));
+    app.use(await webFrontend(dist, config.GTM_CONTAINER_ID));
   }
   app.use((_req, _res, next) =>
     next(new AppError(404, "NOT_FOUND", "Page not found.")),
