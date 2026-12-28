@@ -51,6 +51,7 @@ test("GTM CSP permits its nonce and Google hosts without weakening Razorpay or e
   const csp = response.headers["content-security-policy"] as string;
   assert.match(csp, /script-src[^;]*'nonce-/); assert.match(csp, /script-src[^;]*www.googletagmanager.com/);
   assert.match(csp, /frame-src[^;]*www.googletagmanager.com/); assert.match(csp, /connect-src[^;]*google-analytics.com/);
+  assert.match(csp, /connect-src[^;]* https:\/\/analytics\.google\.com(?: |;|$)/);
   assert.match(csp, /script-src[^;]*checkout.razorpay.com/); assert.doesNotMatch(csp.match(/script-src[^;]*/)![0], /unsafe-inline|unsafe-eval/);
   const disabled = await createApp(parseConfig(config));
   const baseline = await request(disabled).get("/api/health").expect(200);

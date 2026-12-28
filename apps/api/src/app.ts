@@ -25,7 +25,7 @@ export async function createApp(config: Config) {
   app.set("trust proxy", config.TRUST_PROXY_HOPS);
   app.use(tagManagerNonce(config.GTM_CONTAINER_ID));
   const gtmHosts = config.GTM_CONTAINER_ID ? ["https://www.googletagmanager.com"] : [];
-  const analyticsHosts = config.GTM_CONTAINER_ID ? ["https://*.google-analytics.com", "https://*.analytics.google.com"] : [];
+  const analyticsHosts = config.GTM_CONTAINER_ID ? ["https://*.google-analytics.com", "https://analytics.google.com", "https://*.analytics.google.com"] : [];
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "same-site" },
