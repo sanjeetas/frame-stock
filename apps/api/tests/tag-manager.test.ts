@@ -61,7 +61,8 @@ test("GTM CSP permits its nonce and Google hosts without weakening Razorpay or e
 test("the installed bootstrap queues one start event and loads the configured async container with its nonce", async () => {
   const { runInNewContext } = await import("node:vm");
   const tagged = renderTagManagerHtml(html, "GTM-ABC1234", "0123456789abcdefghijklmn");
-  const code = tagged.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)![1]!;
+  const code = [...tagged.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g)]
+    .find(match => match[1]?.includes("gtm.start"))![1]!;
   const loaded: Record<string, unknown>[] = [];
   const nonce = "0123456789abcdefghijklmn";
   const window: { dataLayer?: { event: string; "gtm.start": number }[] } = {};
@@ -72,4 +73,28 @@ test("the installed bootstrap queues one start event and loads the configured as
   assert.equal(loaded[0]!.nonce, nonce); assert.equal(window.dataLayer?.length, 1);
   assert.equal(window.dataLayer?.[0]?.event, "gtm.js");
   assert.equal(typeof window.dataLayer?.[0]?.["gtm.start"], "number");
+});
+
+test("hash routes queue one page view per storefront transition and keep the previous page as referrer", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const tagged = renderTagManagerHtml(html, "GTM-ABC1234", "0123456789abcdefghijklmn");
+  const script = [...tagged.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g)]
+    .find(match => match[1]?.includes("hashchange"))![1]!;
+  const location = { origin: "https://design.phulo.in", hash: "#library" };
+  const commands: unknown[][] = [];
+  let onHashChange = () => {};
+  const window = { location, dataLayer: { push(args: ArrayLike<unknown>) { commands.push(Array.from(args)); } }, addEventListener(_name: string, handler: () => void) { onHashChange = handler; } };
+  runInNewContext(script, { window });
+  assert.equal(commands[0]?.[0], "set");
+  assert.equal(commands.length, 1);
+  assert.equal((commands[0]?.[1] as { page_location: string }).page_location, "https://design.phulo.in/library");
+  for (const hash of ["#catalog", "#catalog", "#example-anchor", "#home", ""]) {
+    location.hash = hash;
+    onHashChange();
+  }
+  const views = commands.filter(command => command[0] === "event" && command[1] === "page_view");
+  assert.deepEqual(views.map(command => ({ ...(command[2] as object) })), [
+    { page_location: "https://design.phulo.in/catalog", page_title: "Catalog | PHULO Multi Graphics", page_referrer: "https://design.phulo.in/library" },
+    { page_location: "https://design.phulo.in/", page_title: "Home | PHULO Multi Graphics", page_referrer: "https://design.phulo.in/catalog" },
+  ]);
 });
