@@ -96,7 +96,7 @@ export async function createApp(config: Config) {
   );
   const dist = fileURLToPath(new URL("../../web/dist", import.meta.url));
   if (existsSync(dist)) {
-    app.use(await webFrontend(dist, config.GTM_CONTAINER_ID));
+    app.use(await webFrontend(dist, config.GTM_CONTAINER_ID, config.GA4_MEASUREMENT_ID));
   }
   app.use((_req, _res, next) =>
     next(new AppError(404, "NOT_FOUND", "Page not found.")),

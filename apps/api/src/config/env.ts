@@ -1,7 +1,8 @@
-import { containerIdPattern } from "../web/tag-manager.js";
+import { containerIdPattern, measurementIdPattern } from "../web/tag-manager.js";
 import { z } from "zod";
 const schema = z.object({
   GTM_CONTAINER_ID: z.preprocess(value => typeof value === "string" ? value.trim() || undefined : value, z.string().regex(containerIdPattern, "Use a GTM container ID such as GTM-XXXXXXX").optional()),
+  GA4_MEASUREMENT_ID: z.preprocess(value => typeof value === "string" ? value.trim() || undefined : value, z.string().regex(measurementIdPattern, "Use a GA4 measurement ID such as G-XXXXXXX").optional()),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),

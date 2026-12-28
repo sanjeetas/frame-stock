@@ -77,7 +77,8 @@ test("the installed bootstrap queues one start event and loads the configured as
 
 test("hash routes queue one page view per storefront transition and keep the previous page as referrer", async () => {
   const { runInNewContext } = await import("node:vm");
-  const tagged = renderTagManagerHtml(html, "GTM-ABC1234", "0123456789abcdefghijklmn");
+  assert.doesNotMatch(renderTagManagerHtml(html, "GTM-ABC1234", "0123456789abcdefghijklmn"), /hashchange/);
+  const tagged = renderTagManagerHtml(html, "GTM-ABC1234", "0123456789abcdefghijklmn", "G-ABC1234");
   const script = [...tagged.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g)]
     .find(match => match[1]?.includes("hashchange"))![1]!;
   const location = { origin: "https://design.phulo.in", hash: "#library" };
@@ -94,7 +95,7 @@ test("hash routes queue one page view per storefront transition and keep the pre
   }
   const views = commands.filter(command => command[0] === "event" && command[1] === "page_view");
   assert.deepEqual(views.map(command => ({ ...(command[2] as object) })), [
-    { page_location: "https://design.phulo.in/catalog", page_title: "Catalog | PHULO Multi Graphics", page_referrer: "https://design.phulo.in/library" },
-    { page_location: "https://design.phulo.in/", page_title: "Home | PHULO Multi Graphics", page_referrer: "https://design.phulo.in/catalog" },
+    { send_to: "G-ABC1234", page_location: "https://design.phulo.in/catalog", page_title: "Catalog | PHULO Multi Graphics", page_referrer: "https://design.phulo.in/library" },
+    { send_to: "G-ABC1234", page_location: "https://design.phulo.in/", page_title: "Home | PHULO Multi Graphics", page_referrer: "https://design.phulo.in/catalog" },
   ]);
 });
